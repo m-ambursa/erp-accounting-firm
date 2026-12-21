@@ -1,0 +1,14 @@
+node_modules
+dist
+.next
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+apps/api/src/generated
+apps/api/.storage
+coverage
+test-results
+playwright-report
+next-env.d.ts
+backups

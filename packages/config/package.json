@@ -1,0 +1,1 @@
+{ "name": "@ap/config", "version": "1.0.0", "private": true, "files": ["tsconfig.base.json"], "scripts": { "build": "true", "typecheck": "true", "test": "true" } }
