@@ -1,0 +1,13 @@
+# PostgreSQL and Redis for local development, reachable from this machine only.
+name: accounting-platform-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: ap, POSTGRES_PASSWORD: ap, POSTGRES_DB: ap_dev }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+volumes: { postgres: {} }

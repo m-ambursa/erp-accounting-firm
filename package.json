@@ -11,8 +11,10 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @ap/web test:e2e",
+    "dev:worker": "pnpm --filter @ap/api dev:worker",
     "db:migrate": "pnpm --filter @ap/api db:migrate",
-    "db:seed": "pnpm --filter @ap/api db:seed"
+    "db:seed": "pnpm --filter @ap/api db:seed",
+    "docs:erd": "node docs/erd.mjs"
   },
   "pnpm": { "onlyBuiltDependencies": ["@prisma/engines", "prisma", "argon2", "@swc/core", "esbuild", "sharp", "msgpackr-extract"] }
 }

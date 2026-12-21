@@ -1,4 +1,4 @@
-{ "name": "@ap/types", "version": "1.0.0", "private": true, "type": "module", "main": "dist/index.js", "types": "dist/index.d.ts",
+{ "name": "@ap/types", "version": "1.0.0", "private": true, "type": "module", "files": ["dist"], "main": "dist/index.js", "types": "dist/index.d.ts",
   "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
   "scripts": { "build": "tsc", "typecheck": "tsc --noEmit", "test": "true" },
   "devDependencies": { "@ap/config": "workspace:*", "typescript": "5.9.3" } }

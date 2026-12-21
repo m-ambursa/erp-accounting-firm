@@ -34,7 +34,7 @@ export class SettingsService {
   }
   async integrations() {
     const [queue, storage, waiting, failed] = await Promise.all([this.queue.healthy(), this.storage.healthy(), this.db.emailMessage.count({ where: { status: 'QUEUED' } }), this.db.emailMessage.count({ where: { status: 'FAILED' } })]);
-    return { email: { configured: this.mailer.configured, host: env.SMTP_HOST ?? null, from: env.SMTP_FROM, waiting, failed }, storage: { driver: this.storage.driver, healthy: storage, bucket: env.S3_BUCKET ?? null, encryptedAtRest: env.S3_SSE }, queue: { healthy: queue } };
+    return { email: { configured: this.mailer.configured, host: env.SMTP_HOST ?? null, from: env.SMTP_FROM, waiting, failed }, storage: { driver: this.storage.driver, healthy: storage, bucket: env.S3_BUCKET ?? null, encryptedAtRest: this.storage.driver === 'local' || env.S3_SSE }, queue: { healthy: queue } };
   }
   async testEmail(u: AuthUser) {
     if (!this.mailer.configured) throw invalid('Email is not configured. Set SMTP_HOST on the server.');

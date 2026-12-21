@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
+import { CryptoService } from './crypto.service.js';
 import { env } from './env.js';
 
-/** Files are private: they are only ever served through the API, after an access check. */
+/** Files are private: they are only ever served through the API, after an access check. On local disk they are encrypted here; an S3 service encrypts its own. */
 @Injectable()
 export class StorageService {
   readonly driver = env.STORAGE_DRIVER;
@@ -12,6 +13,8 @@ export class StorageService {
     region: env.S3_REGION, endpoint: env.S3_ENDPOINT, forcePathStyle: env.S3_FORCE_PATH_STYLE,
     credentials: { accessKeyId: env.S3_ACCESS_KEY!, secretAccessKey: env.S3_SECRET_KEY! },
   }) : null;
+
+  private readonly crypto = new CryptoService();
 
   private path(key: string) {
     const root = resolve(env.STORAGE_LOCAL_DIR);
@@ -25,10 +28,10 @@ export class StorageService {
       return;
     }
     await mkdir(dirname(this.path(key)), { recursive: true });
-    await writeFile(this.path(key), body, { mode: 0o600 });
+    await writeFile(this.path(key), this.crypto.encryptBuffer(body), { mode: 0o600 });
   }
   async get(key: string): Promise<Buffer> {
-    if (!this.s3) return readFile(this.path(key));
+    if (!this.s3) return this.crypto.decryptBuffer(await readFile(this.path(key)));
     const r = await this.s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
     return Buffer.from(await r.Body!.transformToByteArray());
   }

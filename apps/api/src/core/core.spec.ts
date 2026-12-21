@@ -1,9 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { diff } from './activity.service.js';
 import { AccessGuard, AuthUser, Public, Require, RequireAny } from './auth.js';
 import { CryptoService } from './crypto.service.js';
+import { env } from './env.js';
 import { day, iso, orderBy, periodBefore } from './http.js';
 import { toCsv } from './output.js';
 import { StorageService } from './storage.service.js';
@@ -52,6 +55,10 @@ describe('helpers', () => {
     const q = { page: 1, pageSize: 20, order: 'asc' as const };
     expect(orderBy({ ...q, sort: 'client.name' }, ['client.name'], { id: 'asc' })).toEqual({ client: { name: 'asc' } });
     expect(orderBy({ ...q, sort: 'passwordHash' }, ['name'], { id: 'asc' })).toEqual({ id: 'asc' });
+  });
+  it('files on local disk are unreadable without the key', async () => {
+    const s = new StorageService(); const body = Buffer.from('salary list'); await s.put('spec/a', body, 'text/plain');
+    expect((await readFile(resolve(env.STORAGE_LOCAL_DIR, 'spec/a'))).includes(body)).toBe(false); expect((await s.get('spec/a')).equals(body)).toBe(true); await s.remove('spec/a');
   });
   it('storage keys cannot escape their folder', async () => { await expect(new StorageService().get('../../etc/passwd')).rejects.toThrow(/Invalid storage key/); });
 });

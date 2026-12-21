@@ -1,0 +1,59 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: ap, POSTGRES_PASSWORD: ap, POSTGRES_DB: ap_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ap" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ap:ap@localhost:5432/ap_e2e
+      TEST_DATABASE_URL: postgresql://ap:ap@localhost:5432/ap_test
+      # Throwaway values for this job only
+      JWT_SECRET: ci-only-value-that-protects-nothing-at-all
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      # pg_dump must be the server's version for the backup tests
+      - run: sudo apt-get install -y -qq postgresql-client-16
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @ap/web exec playwright install --with-deps chromium
+      - name: Start the system with demo data
+        run: |
+          PGPASSWORD=ap createdb -h localhost -U ap ap_e2e
+          pnpm db:migrate && pnpm db:seed --demo
+          cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          (cd apps/api && nohup node dist/main.js > api.log 2>&1 &)
+          (cd apps/api && nohup node dist/worker.js > worker.log 2>&1 &)
+          (NODE_ENV=production PORT=3000 nohup node apps/web/.next/standalone/apps/web/server.js > web.log 2>&1 &)
+          timeout 60 sh -c 'until curl -sf localhost:3000/api/v1/health && curl -sf -o /dev/null localhost:3000/login; do sleep 1; done'
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e, path: "apps/web/test-results\napps/api/*.log" }
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: infrastructure/scripts/init-env.sh localhost admin@example.com
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 180 && docker compose run --rm seed
+      - run: curl -skf https://localhost/api/v1/health
