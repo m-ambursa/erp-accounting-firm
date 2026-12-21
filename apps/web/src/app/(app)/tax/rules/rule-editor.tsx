@@ -32,7 +32,7 @@ export function RuleView({ type, config }: { type: TaxTypeKey; config: unknown }
   const s = SHAPES[type]; const rows = (s.list ? read(config, s.list.key) : []) as Obj[];
   return (
     <div className="space-y-4 text-sm">
-      {s.list && <div className="overflow-x-auto"><table className="w-full"><caption className="sr-only">{s.list.title}</caption><thead><tr className="border-b text-left text-xs text-muted-foreground">{s.list.cols.filter((c) => c.key !== 'key').map((c) => <th key={c.key} scope="col" className="py-1.5 pr-4 font-normal">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-b last:border-0">{s.list!.cols.filter((c) => c.key !== 'key').map((c) => <td key={c.key} className="nums py-1.5 pr-4">{cell(c, r[c.key])}</td>)}</tr>)}</tbody></table></div>}
+      {s.list && <div className="relative overflow-x-auto"><table className="w-full"><caption className="sr-only">{s.list.title}</caption><thead><tr className="border-b text-left text-xs text-muted-foreground">{s.list.cols.filter((c) => c.key !== 'key').map((c) => <th key={c.key} scope="col" className="py-1.5 pr-4 font-normal">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-b last:border-0">{s.list!.cols.filter((c) => c.key !== 'key').map((c) => <td key={c.key} className="nums py-1.5 pr-4">{cell(c, r[c.key])}</td>)}</tr>)}</tbody></table></div>}
       {s.scalars.length > 0 && <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">{s.scalars.map((x) => <div key={x.path} className="flex justify-between gap-4"><dt className="text-muted-foreground">{x.label}</dt><dd className="nums">{cell({ key: '', label: '', kind: 'number' }, read(config, x.path))}</dd></div>)}</dl>}
     </div>
   );

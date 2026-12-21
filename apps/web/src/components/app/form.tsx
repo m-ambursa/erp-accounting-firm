@@ -160,7 +160,7 @@ export function RecordForm<T = unknown>({ schema, fields, values, submit, submit
   const [failure, setFailure] = useState('');
   const go = form.handleSubmit(async (v) => {
     setFailure('');
-    try { onDone?.(await send.mutateAsync({ method: submit.method, path: submit.path, body: transform ? transform(v) : v })); } catch (e) { setFailure(applyErrors(e, form)); }
+    try { const saved = await send.mutateAsync({ method: submit.method, path: submit.path, body: transform ? transform(v) : v }); onDone?.(saved); } catch (e) { setFailure(applyErrors(e, form)); }
   });
   return (
     <FormProvider {...form}>

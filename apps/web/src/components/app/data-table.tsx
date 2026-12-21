@@ -68,7 +68,7 @@ export function DataTable<T extends { id: string }>({ path, columns, params, fil
         filtered ? <Empty title="Nothing matches" body="Try fewer or different filters." action={<Button variant="outline" size="sm" onClick={clear}>Clear filters</Button>} /> : <Empty {...empty} />
       ) : (
         <>
-          <div className="relative -mx-1 overflow-x-auto px-1" tabIndex={0} role="region" aria-label={caption} aria-busy={r.isFetching}>
+          <div className="relative -mx-1 relative overflow-x-auto px-1" tabIndex={0} role="region" aria-label={caption} aria-busy={r.isFetching}>
             <table className={cn('w-full border-separate border-spacing-y-1 text-sm transition-opacity max-md:min-w-[46rem]', r.isPlaceholderData && 'opacity-60')}>
               <caption className="sr-only">{caption}</caption>
               <thead>
@@ -120,7 +120,7 @@ export function RowMenu({ items, label = 'Actions' }: { items: RowAction[]; labe
 /** A plain table for small sets already on the page. */
 export function MiniTable<T>({ columns, rows, keyOf, footer, caption }: { columns: Column<T>[]; rows: T[]; keyOf: (r: T, i: number) => string; footer?: ReactNode; caption: string }) {
   return (
-    <div className="w-full min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
+    <div className="w-full min-w-0 relative overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
       <table className={cn('w-full text-sm', columns.length > 3 && 'max-md:min-w-[36rem]')}><caption className="sr-only">{caption}</caption>
         <thead><tr className="border-b">{columns.map((c) => <th key={c.key} scope="col" className={cn('px-2 py-2 text-left text-xs font-normal whitespace-nowrap text-muted-foreground first:pl-0 last:pr-0', c.right && 'text-right')}>{c.label}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={keyOf(r, i)} className="border-b last:border-0">{columns.map((c) => <td key={c.key} className={cn('h-11 px-2 py-2 align-middle first:pl-0 last:pr-0', c.right && 'nums text-right whitespace-nowrap', c.className)}>{c.cell(r)}</td>)}</tr>)}</tbody>

@@ -1,4 +1,4 @@
-/** Reads the CSV exports Nigerian banks produce: one signed amount column, or separate debit and credit columns. */
+/** Reads the CSV exports Nigerian banks produce: one signed amount column, an amount with a DR/CR column, or separate debit and credit columns. */
 export interface ParsedLine { date: string; description: string; reference: string | null; amount: number }
 export interface Parsed { lines: ParsedLine[]; problems: string[] }
 
@@ -40,13 +40,14 @@ export function parseStatement(text: string): Parsed {
   if (at < 0) return { lines: [], problems: ['No heading row found. The file needs a date column and an amount column, or debit and credit columns.'] };
   const head = rows[at]!.map((h) => h.toLowerCase());
   const date = find(head, /^(trans(action)?|posting|post|book)?\.? ?date/, /date/); const text_ = find(head, /desc|narration|particular|remark|detail/); const ref = find(head, /ref|cheque/);
-  const debit = find(head, /debit|withdraw|money out/); const credit = find(head, /credit|deposit|money in/); const amount = find(head, /^amount/, /amount/);
+  const side = find(head, /^(dr|debit) ?\/ ?(cr|credit)$/, /indicator/, /^(trans(action)? ?)?type$/); const plain = head.map((h, i) => (i === side ? '' : h));
+  const debit = find(plain, /debit|withdraw|money out/); const credit = find(plain, /credit|deposit|money in/); const amount = find(plain, /^amount/, /amount/);
   if (amount < 0 && (debit < 0 || credit < 0)) return { lines: [], problems: ['The file needs an amount column, or both a debit and a credit column.'] };
   const lines: ParsedLine[] = []; const problems: string[] = [];
   rows.slice(at + 1).forEach((r, i) => {
     const n = at + i + 2; const raw = r[date] ?? '';
     if (!raw || /balance|total/i.test(`${raw} ${r[text_] ?? ''}`) && !parseDate(raw)) return;
-    const d = parseDate(raw); const a = debit >= 0 && credit >= 0 ? parseAmount(r[credit] ?? '') - Math.abs(parseAmount(r[debit] ?? '')) : parseAmount(r[amount] ?? '');
+    const d = parseDate(raw); const a = debit >= 0 && credit >= 0 ? parseAmount(r[credit] ?? '') - Math.abs(parseAmount(r[debit] ?? '')) : /^d(r|ebit)?$/i.test(r[side] ?? '') ? -Math.abs(parseAmount(r[amount] ?? '')) : parseAmount(r[amount] ?? '');
     if (!d) problems.push(`Row ${n}: “${raw}” is not a date.`);
     else if (Number.isNaN(a)) problems.push(`Row ${n}: the amount could not be read.`);
     else if (a !== 0) lines.push({ date: d, description: (r[text_] || 'No description').slice(0, 300), reference: (ref >= 0 && r[ref] ? r[ref] : '').slice(0, 100) || null, amount: Math.round(a * 100) / 100 });

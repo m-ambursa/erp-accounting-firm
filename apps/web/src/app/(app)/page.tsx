@@ -47,7 +47,7 @@ function RecentActivity({ className }: { className?: string }) {
   return (
     <Panel title="Recent activity" className={className}>
       <Load of={r}>{({ data }) => !data.length ? <Nothing>Nothing yet.</Nothing> : (
-        <div className="max-h-64 space-y-4 overflow-y-auto pr-1">
+        <div className="max-h-64 space-y-4 overflow-y-auto pr-1" tabIndex={0} role="region" aria-label="Recent activity">
           {[...new Set(data.map((a) => day(a.createdAt)))].map((d) => <div key={d}><h3 className="mb-1.5 text-xs font-semibold">{d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : date(d)}</h3><ul className="space-y-2.5">{data.filter((a) => day(a.createdAt) === d).map((a) => <li key={a.id} className="border-l-2 pl-3"><p className="text-sm break-words">{a.summary}</p><p className="text-xs text-muted-foreground">{a.user ? person(a.user) : 'System'}, {time(a.createdAt)}</p></li>)}</ul></div>)}
         </div>)}</Load>
     </Panel>

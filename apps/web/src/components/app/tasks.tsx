@@ -29,6 +29,7 @@ export function NewTask({ engagementId, small }: { engagementId?: string; small?
   const fields = useTaskFields(engagementId); const { user } = useUser();
   return <FormDialog wide title="New task" add={small ? undefined : 'New task'} trigger={small ? <Button size="sm">New task</Button> : undefined} schema={taskSchema} fields={fields} values={{ priority: 'MEDIUM', status: 'TODO', assigneeId: user.id, ...(engagementId ? { engagementId } : {}) }} submit={{ path: '/tasks', success: 'Task created' }} />;
 }
+const Priority = ({ value }: { value: string }) => <Pill value={value} tone={value === 'LOW' ? 'plain' : value === 'MEDIUM' ? 'info' : undefined} />;
 function TaskSheet({ task: t, onClose }: { task: Task; onClose: () => void }) {
   const { user, can } = useUser(); const fields = useTaskFields(); const send = useSend('Task updated'); const confirm = useConfirm();
   const owner = t.createdById === user.id || can('engagements.write');
@@ -41,7 +42,7 @@ function TaskSheet({ task: t, onClose }: { task: Task; onClose: () => void }) {
           {owner && <FormDialog wide title="Edit task" trigger={<Button variant="outline">Edit</Button>} schema={taskUpdateSchema} fields={fields} values={t} submit={{ method: 'PATCH', path: `/tasks/${t.id}`, success: 'Task saved' }} />}
           {owner && <Button variant="ghost" className="text-bad" onClick={() => void confirm({ title: 'Delete this task?', body: 'Its comments go with it. Time already recorded is kept.', action: 'Delete', danger: true }).then((ok) => { if (ok) send.mutate({ method: 'DELETE', path: `/tasks/${t.id}` }, { onSuccess: onClose }); })}>Delete</Button>}
         </div>
-        <Facts items={[['Assigned to', person(t.assignee)], ['Priority', <Pill key="p" value={t.priority} />], ['Due', t.dueDate ? `${date(t.dueDate)}${t.status !== 'DONE' ? ` (${dueIn(t.dueDate).toLowerCase()})` : ''}` : '—'], ['Estimate', t.estimatedHours ? `${num(t.estimatedHours)} hours` : '—'], ['Completed', date(t.completedAt)]]} />
+        <Facts items={[['Assigned to', person(t.assignee)], ['Priority', <Priority key="p" value={t.priority} />], ['Due', t.dueDate ? `${date(t.dueDate)}${t.status !== 'DONE' ? ` (${dueIn(t.dueDate).toLowerCase()})` : ''}` : '—'], ['Estimate', t.estimatedHours ? `${num(t.estimatedHours)} hours` : '—'], ['Completed', date(t.completedAt)]]} />
         {t.description && <p className="text-sm break-words whitespace-pre-wrap">{t.description}</p>}
         <section><h3 className="mb-3 text-sm font-semibold">Comments</h3><Discussion path={`/tasks/${t.id}/comments`} /></section>
       </div>
@@ -66,7 +67,7 @@ export function TasksTable({ engagementId }: { engagementId?: string }) {
         columns={[
           { key: 'title', label: 'Task', sort: 'title', cell: (t) => t.title }, ...(engagementId ? [] : [{ key: 'eng', label: 'Engagement', cell: (t: Task) => t.engagement?.name ?? '—' }]), { key: 'who', label: 'Assigned to', cell: (t) => (t.assignee ? person(t.assignee) : 'No one') },
           { key: 'due', label: 'Due', sort: 'dueDate', cell: (t) => (t.dueDate ? <span className={t.status !== 'DONE' && daysUntil(t.dueDate) < 0 ? 'font-medium text-bad' : undefined}>{date(t.dueDate)}</span> : '—') },
-          { key: 'priority', label: 'Priority', sort: 'priority', cell: (t) => <Pill value={t.priority} tone={t.priority === 'LOW' ? 'plain' : t.priority === 'MEDIUM' ? 'info' : undefined} /> }, { key: 'status', label: 'Status', sort: 'status', cell: (t) => <Pill value={t.status} text={label(t.status)} /> },
+          { key: 'priority', label: 'Priority', sort: 'priority', cell: (t) => <Priority value={t.priority} /> }, { key: 'status', label: 'Status', sort: 'status', cell: (t) => <Pill value={t.status} text={label(t.status)} /> },
         ]} empty={{ title: 'No tasks', body: 'Tasks assigned to you or created for your engagements appear here.' }} />
       {linked && <LinkedTask id={linked} onClose={() => show(null)} />}
     </>

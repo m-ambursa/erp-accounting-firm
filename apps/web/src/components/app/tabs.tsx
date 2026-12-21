@@ -12,7 +12,7 @@ export function PageTabs({ tabs, label, param = 'tab' }: { tabs: (Tab | false | 
   const value = list.some((t) => t.key === wanted) ? wanted! : list[0]!.key;
   return (
     <T.Root value={value} onValueChange={(v) => router.replace(v === list[0]!.key ? pathname : `${pathname}?${param}=${v}`, { scroll: false })}>
-      <T.List aria-label={label} className="mb-4 flex w-full gap-1 overflow-x-auto rounded-full border bg-card p-1 sm:w-fit" data-chrome>
+      <T.List aria-label={label} className="mb-4 flex w-full gap-1 relative overflow-x-auto rounded-full border bg-card p-1 sm:w-fit" data-chrome>
         {list.map((t) => <T.Trigger key={t.key} value={t.key} className="flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-brand data-[state=active]:text-primary-foreground">{t.label}{!!t.count && <span className="nums rounded-full bg-current/15 px-1.5 text-xs">{t.count}</span>}</T.Trigger>)}
       </T.List>
       {list.map((t) => <T.Content key={t.key} value={t.key} className="outline-none">{t.content}</T.Content>)}

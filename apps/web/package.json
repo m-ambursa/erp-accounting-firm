@@ -2,6 +2,7 @@
   "name": "@ap/web",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@ap/config": "workspace:*",
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "8.0.0",
