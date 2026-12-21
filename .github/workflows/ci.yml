@@ -4,7 +4,8 @@ concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # This release packages the PostgreSQL 16 client
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       # pg_dump must be the server's version for the backup tests
-      - run: sudo apt-get install -y -qq postgresql-client-16
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
