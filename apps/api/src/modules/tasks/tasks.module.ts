@@ -18,6 +18,7 @@ export class TasksController {
   @Post() @SignedIn() create(@Me() u: AuthUser, @ZBody(taskSchema) b: z.output<typeof taskSchema>) { return this.s.create(u, b); }
   @Patch(':id') @SignedIn() update(@Me() u: AuthUser, @Id() id: string, @ZBody(taskUpdateSchema) b: z.output<typeof taskUpdateSchema>) { return this.s.update(u, id, b); }
   @Delete(':id') @SignedIn() remove(@Me() u: AuthUser, @Id() id: string) { return this.s.remove(u, id); }
+  @Get(':id') @SignedIn() get(@Me() u: AuthUser, @Id() id: string) { return this.s.get(u, id); }
   @Get(':id/comments') @SignedIn() comments(@Me() u: AuthUser, @Id() id: string) { return this.s.comments(u, id); }
   @Post(':id/comments') @SignedIn() comment(@Me() u: AuthUser, @Id() id: string, @ZBody(commentSchema) b: z.output<typeof commentSchema>) { return this.s.comment(u, id, b); }
 }

@@ -67,6 +67,15 @@ export const like = (q: string) => ({ contains: q, mode: 'insensitive' as const 
 export const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
 export const dayOrNull = <T extends string | null | undefined>(s: T) => (s ? day(s) : s) as T extends string ? Date : T extends null ? null : Date | null | undefined;
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** The stretch to compare with: the same days one or more months earlier when the range starts on the 1st, otherwise the days just before it. */
+export function periodBefore(from: Date, to: Date) {
+  const DAY = 86_400_000;
+  if (from.getUTCDate() !== 1) { const span = to.getTime() - from.getTime() + DAY; return { from: new Date(from.getTime() - span), to: new Date(from.getTime() - DAY) }; }
+  const [y, m] = [to.getUTCFullYear(), to.getUTCMonth()], months = (y - from.getUTCFullYear()) * 12 + m - from.getUTCMonth() + 1;
+  const last = (month: number) => new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
+  const end = to.getUTCDate() === last(m) ? last(m - months) : Math.min(to.getUTCDate(), last(m - months));
+  return { from: new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() - months, 1)), to: new Date(Date.UTC(y, m - months, end)) };
+}
 export const today = () => day(iso(new Date()));
 
 // ── responses and errors ──

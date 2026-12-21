@@ -12,6 +12,7 @@ import { compliance, TAX_NAMES } from '../tax/tax.service.js';
 
 interface Range { from: Date; to: Date }
 type Row = Record<string, unknown>;
+const long = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 interface Def { title: string; description: string; group: string; dates: 'range' | 'asOf'; needs: PermissionKey[]; run: (u: AuthUser, r: Range) => Promise<Omit<ReportTable, 'title' | 'subtitle'>> }
 
 const m = (key: string, label: string, width = 1.3): Column => ({ key, label, money: true, width });
@@ -128,6 +129,6 @@ export class ReportsService {
     if (!d) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Report not found.' });
     if (!this.allowed(u, d)) u.demand(d.needs.find((p) => !u.can(p))!);
     const t = await d.run(u, r);
-    return { title: d.title, subtitle: d.dates === 'range' ? `${iso(r.from)} to ${iso(r.to)}` : `As at ${iso(r.to)}`, ...t };
+    return { title: d.title, subtitle: d.dates === 'range' ? `${long(r.from)} to ${long(r.to)}` : `As at ${long(r.to)}`, ...t };
   }
 }

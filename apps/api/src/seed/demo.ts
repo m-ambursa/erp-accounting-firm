@@ -365,7 +365,7 @@ export async function seedDemo(app: INestApplicationContext) {
   // ── audits ──
   for (const w of work.filter((x) => x.service === 'AUDIT')) {
     on(plus(w.from, 2));
-    const a = await audits.create(u.am, { engagementId: w.id, framework: 'IFRS', periodEnd: iso(monthEnd(w.done ? 11 : 1)) });
+    const a = await audits.create(u.am, { engagementId: w.id, framework: 'IFRS', periodEnd: `${w.name.match(/\d{4}/)![0]}-12-31` });
     await audits.update(u.am, a.id, { scope: 'Full statutory audit of the financial statements, including the related notes.', strategy: 'Controls-reliant on payroll and purchases. Fully substantive on revenue, inventory and related parties.', materiality: w.fee * 2, performanceMateriality: w.fee * 1.4, stage: w.done ? 'REVIEW' : w.client === 'zuma' ? 'FIELDWORK' : 'PLANNING' });
     for (const r of [['Revenue', 'Occurrence and cut-off', 'Pressure to meet year-end targets could lead to early recognition.', 'HIGH', 'MEDIUM', 'Test deliveries for two weeks either side of year end. Confirm major customer balances.'], ['Inventory', 'Existence and valuation', 'Stock is held at several sites and some lines are slow-moving.', 'MEDIUM', 'MEDIUM', 'Attend counts and test net realisable value.'], ['Related parties', 'Completeness', 'Transactions with directors may not be disclosed.', 'MEDIUM', 'HIGH', 'Obtain declarations and search the ledger for connected names.']] as const) await audits.saveRisk(u.am, a.id, { area: r[0], assertion: r[1], description: r[2], inherent: r[3], control: r[4], response: r[5] });
     const items = await db.auditChecklistItem.findMany({ where: { auditId: a.id }, orderBy: { sortOrder: 'asc' } });
@@ -384,7 +384,7 @@ export async function seedDemo(app: INestApplicationContext) {
 await audits.setAction(u.am, a.id, act.id, { status: w.done ? 'DONE' : 'IN_PROGRESS' });
       await audits.respondFinding(u.am, a.id, f.id, { managementResponse: 'Agreed. A second approver has been named.', status: w.done ? 'RESOLVED' : 'RESPONDED' });
     }
-    if (w.done) { on(w.to); await audits.complete(u.pa, a.id, { opinion: 'Unmodified', conclusion: 'Sufficient appropriate evidence was obtained. The financial statements give a true and fair view.' }); }
+    if (w.done) { on(w.to); await audits.complete(u.pa, a.id, { opinion: 'Unmodified', conclusion: 'Sufficient appropriate evidence was obtained. The financial statements give a true and fair view.' }); await db.auditEngagement.update({ where: { id: a.id }, data: { completedAt: clock } }); }
   }
 
   // ── people: leave, attendance, reviews ──

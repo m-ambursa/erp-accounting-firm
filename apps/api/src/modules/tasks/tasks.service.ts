@@ -31,6 +31,10 @@ export class TasksService {
     if (!t) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Task not found.' });
     return t;
   }
+  async get(u: AuthUser, id: string) {
+    await this.find(u, id);
+    return this.db.task.findUniqueOrThrow({ where: { id }, include: { assignee: person, engagement: { select: { id: true, name: true } }, project: { select: { id: true, name: true } }, _count: { select: { comments: true } } } });
+  }
   private async check(u: AuthUser, b: { engagementId?: string | null; projectId?: string | null; assigneeId?: string | null }, engagementId: string | null) {
     if (b.engagementId) await this.access.engagement(u, b.engagementId);
     if (b.projectId && !(await this.db.project.count({ where: { id: b.projectId, engagementId: engagementId ?? undefined } }))) throw invalid('That project belongs to another engagement.');

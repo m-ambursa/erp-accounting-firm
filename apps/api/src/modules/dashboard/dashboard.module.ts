@@ -4,7 +4,7 @@ import { D, dateOnly, sum } from '@ap/shared';
 import { z } from 'zod';
 import { AccessService } from '../../core/access.service.js';
 import { AuthUser, Me, Require, SignedIn } from '../../core/auth.js';
-import { day, invalid, like, today, ZQuery } from '../../core/http.js';
+import { day, invalid, like, today, ZQuery, periodBefore } from '../../core/http.js';
 import { PrismaService } from '../../core/prisma.service.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { LedgerService } from '../ledger/ledger.service.js';
@@ -23,8 +23,7 @@ export class DashboardService {
     const to = q.to ? day(q.to) : today();
     const from = q.from ? day(q.from) : new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), 1));
     if (from > to) throw invalid('The start date must be on or before the end date.');
-    const span = to.getTime() - from.getTime() + DAY;
-    const prev = { from: new Date(from.getTime() - span), to: new Date(from.getTime() - DAY) };
+    const prev = periodBefore(from, to);
     const [clients, engagements] = [this.access.clients(u), this.access.engagements(u)];
     const soon = new Date(today().getTime() + 7 * DAY);
     const range = { gte: from, lt: new Date(to.getTime() + DAY) };

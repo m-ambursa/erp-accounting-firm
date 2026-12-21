@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { diff } from './activity.service.js';
 import { AccessGuard, AuthUser, Public, Require, RequireAny } from './auth.js';
 import { CryptoService } from './crypto.service.js';
-import { orderBy } from './http.js';
+import { day, iso, orderBy, periodBefore } from './http.js';
 import { toCsv } from './output.js';
 import { StorageService } from './storage.service.js';
 
@@ -54,4 +54,13 @@ describe('helpers', () => {
     expect(orderBy({ ...q, sort: 'passwordHash' }, ['name'], { id: 'asc' })).toEqual({ id: 'asc' });
   });
   it('storage keys cannot escape their folder', async () => { await expect(new StorageService().get('../../etc/passwd')).rejects.toThrow(/Invalid storage key/); });
+});
+
+describe('periodBefore', () => {
+  const of = (a: string, b: string) => { const p = periodBefore(day(a), day(b)); return `${iso(p.from)} ${iso(p.to)}`; };
+  it('compares part of a month with the same days of the month before', () => expect(of('2026-12-01', '2026-12-21')).toBe('2026-11-01 2026-11-21'));
+  it('compares whole months with whole months', () => { expect(of('2026-03-01', '2026-03-31')).toBe('2026-02-01 2026-02-28'); expect(of('2026-02-01', '2026-02-28')).toBe('2026-01-01 2026-01-31'); });
+  it('does not run past the end of a shorter month', () => expect(of('2026-03-01', '2026-03-30')).toBe('2026-02-01 2026-02-28'));
+  it('compares a year to date with last year', () => expect(of('2026-01-01', '2026-12-21')).toBe('2025-01-01 2025-12-21'));
+  it('uses the days just before for any other range', () => expect(of('2026-05-10', '2026-05-19')).toBe('2026-04-30 2026-05-09'));
 });

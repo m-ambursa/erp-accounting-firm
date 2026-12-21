@@ -37,7 +37,8 @@ export const taxRuleSchemas = {
 } as const;
 export type TaxTypeKey = keyof typeof taxRuleSchemas;
 
-const money = z.coerce.number().min(0).max(1e15);
+/** Figures may arrive as typed, with thousands separators. */
+const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : Number(v.replace(/,/g, ''))) : v), z.number('Enter an amount').min(0, 'Cannot be negative').max(1e15));
 export const taxInputSchemas = {
   PIT: z.object({ grossIncome: money, pension: money.default(0), otherReliefs: money.default(0), annualRent: money.default(0), taxCredits: money.default(0) }),
   PAYE: z.object({ grossIncome: money, pension: money.default(0), otherReliefs: money.default(0), annualRent: money.default(0), taxCredits: money.default(0) }),
