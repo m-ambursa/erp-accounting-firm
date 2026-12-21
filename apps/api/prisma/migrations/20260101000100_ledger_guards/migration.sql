@@ -8,7 +8,7 @@ ALTER TABLE "JournalLine" ADD CONSTRAINT "JournalLine_one_side"
 CREATE FUNCTION guard_posted_entry() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD."status" = 'POSTED' THEN
-    RAISE EXCEPTION 'Posted journal entry % cannot be changed or deleted', OLD."number" USING ERRCODE = 'restrict_violation';
+    RAISE EXCEPTION 'Posted journal entry % cannot be changed or deleted', OLD."number";
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END $$;
@@ -25,7 +25,7 @@ BEGIN
     ELSE ARRAY[OLD."entryId", NEW."entryId"] END
   LOOP
     IF EXISTS (SELECT 1 FROM "JournalEntry" WHERE "id" = entry AND "status" = 'POSTED') THEN
-      RAISE EXCEPTION 'Lines of a posted journal entry cannot be changed' USING ERRCODE = 'restrict_violation';
+      RAISE EXCEPTION 'Lines of a posted journal entry cannot be changed';
     END IF;
   END LOOP;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -62,7 +62,7 @@ CREATE TRIGGER journal_entry_posting BEFORE INSERT OR UPDATE ON "JournalEntry"
 -- 4. Logs are append-only.
 CREATE FUNCTION guard_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END $$;
 CREATE TRIGGER activity_append_only BEFORE UPDATE OR DELETE ON "ActivityLog" FOR EACH ROW EXECUTE FUNCTION guard_append_only();
 CREATE TRIGGER login_append_only BEFORE UPDATE OR DELETE ON "LoginEvent" FOR EACH ROW EXECUTE FUNCTION guard_append_only();

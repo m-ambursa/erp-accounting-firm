@@ -48,6 +48,7 @@
   },
   "devDependencies": {
     "@ap/config": "workspace:*",
+    "@nestjs/testing": "^12.7.4",
     "@swc/core": "1.16.32",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",

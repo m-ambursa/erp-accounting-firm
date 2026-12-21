@@ -171,7 +171,7 @@ export async function seedDemo(app: INestApplicationContext) {
   const bankTax = await banking.create(u.fm, { accountId: acct.get('1020')!, bankName: 'Example Trust Bank', accountName: 'Tax and payroll account', accountNumber: '0000000002' });
 
   // ── engagements ──
-  const bill: Partial<Record<Who, number>> = { mp: 90_000, pa: 75_000, pt: 75_000, am: 42_000, sa: 32_000, tc: 30_000, au: 24_000, ac: 18_000, ac2: 18_000, au2: 15_000 };
+  const bill: Partial<Record<Who, number>> = { mp: 45_000, pa: 36_000, pt: 36_000, am: 21_000, sa: 16_000, tc: 15_000, au: 12_000, ac: 9_000, ac2: 9_000, au2: 7_500 };
   const work: { id: string; client: string; name: string; service: string; partner: Who; fee: number; from: Date; to: Date; team: Who[]; monthly: boolean; done: boolean }[] = [];
   for (const [client, label, service, partner, fee, ago, length, team, monthly] of WORK) {
     const from = month(ago, 1), to = monthEnd(ago - length + 1);
@@ -188,6 +188,12 @@ export async function seedDemo(app: INestApplicationContext) {
     }
     if (service === 'AUDIT' || service === 'ADVISORY') for (const [n, a, b] of [['Planning and information gathering', from, plus(from, 25)], ['Delivery', plus(from, 26), to]] as const) await engagements.saveProject(u[partner], e.id, { name: n, status: b < T ? 'COMPLETED' : a > T ? 'PLANNED' : 'ACTIVE', startDate: iso(a), endDate: iso(b) });
     work.push({ id: e.id, client, name, service, partner, fee, from, to, team, monthly, done });
+  }
+
+  // Clients joined shortly before their first engagement.
+  for (const [i, key] of Object.keys(clientId).entries()) {
+    const first = work.filter((w) => w.client === key).map((w) => w.from.getTime()).sort((a, b) => a - b)[0];
+    await db.client.update({ where: { id: clientId[key]! }, data: { createdAt: key === 'kestrel' ? plus(T, -9) : first ? new Date(Math.max(first - (3 + i) * DAY, start.getTime() + i * DAY)) : month(8, 5) } });
   }
 
   // ── tasks ──
@@ -224,6 +230,13 @@ export async function seedDemo(app: INestApplicationContext) {
     }
   }
   await db.timeEntry.createMany({ data: time });
+  // Budgets follow the work, so some engagements run over and some under.
+  for (const w of work) {
+    const mine = time.filter((t) => t.engagementId === w.id);
+    const elapsed = w.done ? 1 : Math.max(0.1, (T.getTime() - w.from.getTime()) / (w.to.getTime() - w.from.getTime()));
+    const f = (0.88 + rnd() * 0.34) / elapsed;
+    await db.engagement.update({ where: { id: w.id }, data: { budgetHours: Math.round((sum(mine.map((t) => t.hours as number)).toNumber() * f) / 10) * 10, budgetCost: Math.round((mine.reduce((a, t) => a + (t.hours as number) * (t.costRate as number), 0) * f) / 50_000) * 50_000 } });
+  }
 
   // ── money, in date order ──
   const jobs: { at: Date; run: () => Promise<unknown> }[] = [];
