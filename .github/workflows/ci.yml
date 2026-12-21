@@ -1,7 +1,6 @@
 name: CI
-on:
-  push: { branches: [main] }
-  pull_request:
+on: [push]
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   test:
@@ -56,4 +55,11 @@ jobs:
       - run: infrastructure/scripts/init-env.sh localhost admin@example.com
       - run: docker compose build
       - run: docker compose up -d --wait --wait-timeout 180 && docker compose run --rm seed
-      - run: curl -skf https://localhost/api/v1/health
+      - run: curl -skf https://localhost/api/v1/health && curl -skf -o /dev/null https://localhost/login
+      - name: Back up, then restore into a new database
+        run: |
+          key=$(docker compose exec -T worker node dist/backup.js)
+          infrastructure/scripts/restore.sh "$key"
+          mkdir offsite && infrastructure/scripts/backup.sh offsite
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail 100

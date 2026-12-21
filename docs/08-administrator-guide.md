@@ -59,7 +59,7 @@ Close each month under Periods after reconciling the bank. Nothing can be posted
 
 The system comes with Nigerian VAT, withholding tax, company income tax, PAYE and personal income tax rules, before and after the 2025 reform. **They were written from general knowledge, not checked by a tax professional, and are marked unverified.** Until they are verified, every computation says it is an estimate.
 
-Your tax lead should open Tax, Rules and calendar, compare each rule set with current law, and press Verify. If something is wrong, make a new version and activate it; an active version cannot be edited, and past computations keep the version they used. Check the filing deadlines on the same page.
+Your tax lead should open Tax, Rules and calendar, compare each rule set with current law, and press "Mark as verified". If something is wrong, make a new version and activate it; an active version cannot be edited, and past computations keep the version they used. Check the filing deadlines on the same page.
 
 Computed figures support a review. They are not tax advice, and a return cannot be marked as filed until someone other than its preparer has approved the computation.
 

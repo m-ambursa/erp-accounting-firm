@@ -40,7 +40,8 @@ By default files are kept in a Docker volume, encrypted by the application. To u
 ## Updates
 
 ```sh
-infrastructure/scripts/backup.sh /mnt/offsite
+docker compose exec -T worker node dist/backup.js      # a fresh database backup
+infrastructure/scripts/backup.sh /mnt/offsite          # a copy of everything, off this server
 git pull && docker compose up -d --build --wait
 ```
 
