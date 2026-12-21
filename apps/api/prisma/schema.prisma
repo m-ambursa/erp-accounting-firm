@@ -1,0 +1,1608 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identity and access ─────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  email              String     @unique
+  passwordHash       String
+  firstName          String
+  lastName           String
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(false)
+  failedLogins       Int        @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  roles          UserRole[]
+  sessions       Session[]
+  resetTokens    PasswordResetToken[]
+  loginEvents    LoginEvent[]
+  employee       Employee?
+  managedClients Client[]
+  partnerOf      Engagement[]             @relation("EngagementPartner")
+  memberships    EngagementMember[]
+  tasks          Task[]                   @relation("TaskAssignee")
+  createdTasks   Task[]                   @relation("TaskCreator")
+  timeEntries    TimeEntry[]              @relation("TimeUser")
+  comments       Comment[]
+  notifications  Notification[]
+  preferences    NotificationPreference[]
+  activities     ActivityLog[]
+  documentGrants DocumentGrant[]
+  communications Communication[]
+  notes          ClientNote[]
+  journalsMade   JournalEntry[]           @relation("JournalCreator")
+  journalsPosted JournalEntry[]           @relation("JournalPoster")
+  expenses       Expense[]                @relation("ExpenseCreator")
+  announcements  Announcement[]
+  mentions       CommentMention[]
+  taxRecords     TaxRecord[]              @relation("TaxPreparer")
+  workingPapers  WorkingPaper[]           @relation("PaperPreparer")
+  reviewedPapers WorkingPaper[]           @relation("PaperReviewer")
+  versions       DocumentVersion[]
+  accessLogs     DocumentAccessLog[]
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  name        String
+  description String           @default("")
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  module      String
+  description String
+  roles       RolePermission[]
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  tokenHash    String    @unique
+  previousHash String?   @unique
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  revokeReason String?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Append-only.
+model LoginEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  email     String
+  success   Boolean
+  reason    String?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+/// Append-only.
+model ActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  module     String
+  action     String
+  entityType String
+  entityId   String?
+  clientId   String?  @db.Uuid
+  summary    String
+  changes    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([clientId, createdAt])
+  @@index([module, createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.Uuid
+}
+
+model Sequence {
+  key  String @id
+  next Int    @default(1)
+}
+
+// ───────────── Clients ─────────────
+
+enum ClientType {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  DORMANT
+  ARCHIVED
+}
+
+enum ClientTier {
+  STANDARD
+  PRIORITY
+  KEY
+}
+
+enum CommunicationType {
+  EMAIL
+  CALL
+  MEETING
+  LETTER
+  OTHER
+}
+
+model Client {
+  id                    String       @id @default(uuid()) @db.Uuid
+  code                  String       @unique
+  type                  ClientType
+  name                  String
+  status                ClientStatus @default(ACTIVE)
+  tier                  ClientTier   @default(STANDARD)
+  industry              String?
+  email                 String?
+  phone                 String?
+  address               String?
+  city                  String?
+  state                 String?
+  registrationNumber    String?
+  incorporationDate     DateTime?    @db.Date
+  tin                   String?
+  vatNumber             String?
+  taxOffice             String?
+  yearEndMonth          Int?
+  billingEmail          String?
+  billingAddress        String?
+  paymentTermsDays      Int          @default(30)
+  relationshipManagerId String?      @db.Uuid
+  archivedAt            DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  relationshipManager User?              @relation(fields: [relationshipManagerId], references: [id], onDelete: SetNull)
+  contacts            ClientContact[]
+  communications      Communication[]
+  notes               ClientNote[]
+  engagements         Engagement[]
+  invoices            Invoice[]
+  recurringInvoices   RecurringInvoice[]
+  payments            Payment[]
+  taxRecords          TaxRecord[]
+  documents           Document[]
+  folders             DocumentFolder[]
+
+  @@index([name])
+  @@index([status])
+  @@index([relationshipManagerId])
+}
+
+model ClientContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @db.Uuid
+  name      String
+  position  String?
+  email     String?
+  phone     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}
+
+model Communication {
+  id         String            @id @default(uuid()) @db.Uuid
+  clientId   String            @db.Uuid
+  userId     String            @db.Uuid
+  type       CommunicationType
+  subject    String
+  body       String            @default("")
+  occurredAt DateTime
+  createdAt  DateTime          @default(now())
+  client     Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([clientId, occurredAt])
+}
+
+model ClientNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @db.Uuid
+  userId    String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([clientId])
+}
+
+// ───────────── Engagements ─────────────
+
+enum ServiceType {
+  AUDIT
+  TAX
+  BOOKKEEPING
+  ADVISORY
+  PAYROLL
+  SECRETARIAL
+  OTHER
+}
+
+enum EngagementStatus {
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TimeStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model Engagement {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  clientId    String           @db.Uuid
+  name        String
+  serviceType ServiceType
+  status      EngagementStatus @default(PLANNED)
+  description String           @default("")
+  partnerId   String           @db.Uuid
+  startDate   DateTime         @db.Date
+  endDate     DateTime         @db.Date
+  budgetHours Decimal          @default(0) @db.Decimal(10, 2)
+  budgetCost  Decimal          @default(0) @db.Decimal(18, 2)
+  feeAmount   Decimal          @default(0) @db.Decimal(18, 2)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  client            Client             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  partner           User               @relation("EngagementPartner", fields: [partnerId], references: [id], onDelete: Restrict)
+  members           EngagementMember[]
+  projects          Project[]
+  milestones        Milestone[]
+  tasks             Task[]
+  timeEntries       TimeEntry[]
+  comments          Comment[]
+  invoices          Invoice[]
+  recurringInvoices RecurringInvoice[]
+  expenses          Expense[]
+  audit             AuditEngagement?
+  documents         Document[]
+  folders           DocumentFolder[]
+  taxRecords        TaxRecord[]
+
+  @@index([clientId])
+  @@index([partnerId])
+  @@index([status, endDate])
+}
+
+model EngagementMember {
+  engagementId String     @db.Uuid
+  userId       String     @db.Uuid
+  roleTitle    String     @default("Team member")
+  billRate     Decimal    @default(0) @db.Decimal(18, 2)
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([engagementId, userId])
+  @@index([userId])
+}
+
+/// A workstream inside an engagement.
+model Project {
+  id           String           @id @default(uuid()) @db.Uuid
+  engagementId String           @db.Uuid
+  name         String
+  status       EngagementStatus @default(PLANNED)
+  startDate    DateTime         @db.Date
+  endDate      DateTime         @db.Date
+  engagement   Engagement       @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+
+  @@index([engagementId])
+}
+
+model Milestone {
+  id           String     @id @default(uuid()) @db.Uuid
+  engagementId String     @db.Uuid
+  name         String
+  dueDate      DateTime   @db.Date
+  completedAt  DateTime?
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+
+  @@index([engagementId])
+}
+
+model Task {
+  id             String      @id @default(uuid()) @db.Uuid
+  engagementId   String?     @db.Uuid
+  projectId      String?     @db.Uuid
+  title          String
+  description    String      @default("")
+  status         TaskStatus  @default(TODO)
+  priority       Priority    @default(MEDIUM)
+  assigneeId     String?     @db.Uuid
+  createdById    String      @db.Uuid
+  dueDate        DateTime?   @db.Date
+  estimatedHours Decimal?    @db.Decimal(8, 2)
+  completedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  engagement     Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  project        Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignee       User?       @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy      User        @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  comments       Comment[]
+  timeEntries    TimeEntry[]
+
+  @@index([assigneeId, status])
+  @@index([engagementId])
+  @@index([dueDate])
+}
+
+model TimeEntry {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @db.Uuid
+  engagementId String?     @db.Uuid
+  taskId       String?     @db.Uuid
+  date         DateTime    @db.Date
+  hours        Decimal     @db.Decimal(5, 2)
+  billable     Boolean     @default(true)
+  description  String
+  billRate     Decimal     @default(0) @db.Decimal(18, 2)
+  costRate     Decimal     @default(0) @db.Decimal(18, 2)
+  status       TimeStatus  @default(DRAFT)
+  approvedById String?     @db.Uuid
+  invoiceId    String?     @db.Uuid
+  createdAt    DateTime    @default(now())
+  user         User        @relation("TimeUser", fields: [userId], references: [id], onDelete: Restrict)
+  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  task         Task?       @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  invoice      Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@index([engagementId, status])
+}
+
+model Comment {
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @db.Uuid
+  engagementId String?          @db.Uuid
+  taskId       String?          @db.Uuid
+  body         String
+  createdAt    DateTime         @default(now())
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  engagement   Engagement?      @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  task         Task?            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  mentions     CommentMention[]
+
+  @@index([engagementId, createdAt])
+  @@index([taskId, createdAt])
+}
+
+model CommentMention {
+  commentId String  @db.Uuid
+  userId    String  @db.Uuid
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+}
+
+// ───────────── Ledger ─────────────
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum CashFlowCategory {
+  OPERATING
+  INVESTING
+  FINANCING
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum JournalType {
+  GENERAL
+  ADJUSTING
+  SYSTEM
+  REVERSAL
+  CLOSING
+}
+
+enum JournalStatus {
+  DRAFT
+  SUBMITTED
+  POSTED
+}
+
+model FiscalYear {
+  id        String             @id @default(uuid()) @db.Uuid
+  name      String             @unique
+  startDate DateTime           @unique @db.Date
+  endDate   DateTime           @unique @db.Date
+  closedAt  DateTime?
+  periods   AccountingPeriod[]
+}
+
+model AccountingPeriod {
+  id           String         @id @default(uuid()) @db.Uuid
+  fiscalYearId String         @db.Uuid
+  name         String         @unique
+  startDate    DateTime       @unique @db.Date
+  endDate      DateTime       @unique @db.Date
+  status       PeriodStatus   @default(OPEN)
+  closedAt     DateTime?
+  fiscalYear   FiscalYear     @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  entries      JournalEntry[]
+
+  @@index([fiscalYearId])
+}
+
+model Account {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  type        AccountType
+  category    String           @default("")
+  description String           @default("")
+  cashFlow    CashFlowCategory @default(OPERATING)
+  parentId    String?          @db.Uuid
+  isActive    Boolean          @default(true)
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  parent      Account?         @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Account[]        @relation("AccountTree")
+  lines       JournalLine[]
+  bankAccount BankAccount?
+  expenses    Expense[]
+  billItems   BillItem[]
+
+  @@index([type])
+  @@index([parentId])
+}
+
+/// Immutable once POSTED; enforced by trigger.
+model JournalEntry {
+  id           String           @id @default(uuid()) @db.Uuid
+  number       String           @unique
+  date         DateTime         @db.Date
+  periodId     String           @db.Uuid
+  type         JournalType      @default(GENERAL)
+  status       JournalStatus    @default(DRAFT)
+  description  String
+  reference    String?
+  sourceType   String?
+  sourceId     String?          @db.Uuid
+  createdById  String           @db.Uuid
+  postedById   String?          @db.Uuid
+  postedAt     DateTime?
+  reversalOfId String?          @unique @db.Uuid
+  createdAt    DateTime         @default(now())
+  period       AccountingPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("JournalCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  postedBy     User?            @relation("JournalPoster", fields: [postedById], references: [id], onDelete: Restrict)
+  reversalOf   JournalEntry?    @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy   JournalEntry?    @relation("Reversal")
+  lines        JournalLine[]
+
+  @@index([date])
+  @@index([status, date])
+  @@index([sourceType, sourceId])
+}
+
+model JournalLine {
+  id          String             @id @default(uuid()) @db.Uuid
+  entryId     String             @db.Uuid
+  lineNo      Int
+  accountId   String             @db.Uuid
+  description String             @default("")
+  debit       Decimal            @default(0) @db.Decimal(18, 2)
+  credit      Decimal            @default(0) @db.Decimal(18, 2)
+  entry       JournalEntry       @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account     Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  bankMatch   BankStatementLine?
+
+  @@unique([entryId, lineNo])
+  @@index([accountId])
+}
+
+model BankAccount {
+  id              String               @id @default(uuid()) @db.Uuid
+  accountId       String               @unique @db.Uuid
+  bankName        String
+  accountName     String
+  accountNumber   String
+  isActive        Boolean              @default(true)
+  account         Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  statementLines  BankStatementLine[]
+  reconciliations BankReconciliation[]
+  payments        Payment[]
+  billPayments    BillPayment[]
+  expenses        Expense[]
+}
+
+model BankStatementLine {
+  id               String              @id @default(uuid()) @db.Uuid
+  bankAccountId    String              @db.Uuid
+  date             DateTime            @db.Date
+  description      String
+  reference        String?
+  amount           Decimal             @db.Decimal(18, 2)
+  journalLineId    String?             @unique @db.Uuid
+  matchedAt        DateTime?
+  matchedById      String?             @db.Uuid
+  reconciliationId String?             @db.Uuid
+  createdAt        DateTime            @default(now())
+  bankAccount      BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  journalLine      JournalLine?        @relation(fields: [journalLineId], references: [id], onDelete: Restrict)
+  reconciliation   BankReconciliation? @relation(fields: [reconciliationId], references: [id], onDelete: Restrict)
+
+  @@index([bankAccountId, date])
+}
+
+model BankReconciliation {
+  id               String              @id @default(uuid()) @db.Uuid
+  bankAccountId    String              @db.Uuid
+  statementDate    DateTime            @db.Date
+  statementBalance Decimal             @db.Decimal(18, 2)
+  ledgerBalance    Decimal             @db.Decimal(18, 2)
+  outstanding      Decimal             @db.Decimal(18, 2)
+  completedById    String              @db.Uuid
+  completedAt      DateTime            @default(now())
+  bankAccount      BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  lines            BankStatementLine[]
+
+  @@unique([bankAccountId, statementDate])
+}
+
+enum StatementStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+/// A frozen set of financial statements put forward for partner approval.
+model StatementPackage {
+  id            String          @id @default(uuid()) @db.Uuid
+  title         String
+  startDate     DateTime        @db.Date
+  endDate       DateTime        @db.Date
+  snapshot      Json
+  status        StatementStatus @default(SUBMITTED)
+  submittedById String          @db.Uuid
+  submittedAt   DateTime        @default(now())
+  decidedById   String?         @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+}
+
+// ───────────── Payables ─────────────
+
+enum BillStatus {
+  DRAFT
+  APPROVED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum ExpenseStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  REVERSED
+}
+
+model Vendor {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  email     String?
+  phone     String?
+  address   String?
+  tin       String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  bills     Bill[]
+}
+
+model Bill {
+  id             String        @id @default(uuid()) @db.Uuid
+  number         String        @unique
+  vendorId       String        @db.Uuid
+  vendorRef      String?
+  issueDate      DateTime      @db.Date
+  dueDate        DateTime      @db.Date
+  status         BillStatus    @default(DRAFT)
+  subtotal       Decimal       @db.Decimal(18, 2)
+  taxTotal       Decimal       @default(0) @db.Decimal(18, 2)
+  total          Decimal       @db.Decimal(18, 2)
+  amountPaid     Decimal       @default(0) @db.Decimal(18, 2)
+  createdById    String        @db.Uuid
+  approvedById   String?       @db.Uuid
+  journalEntryId String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+  vendor         Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  items          BillItem[]
+  payments       BillPayment[]
+
+  @@index([vendorId])
+  @@index([status, dueDate])
+}
+
+model BillItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  billId      String  @db.Uuid
+  accountId   String  @db.Uuid
+  description String
+  amount      Decimal @db.Decimal(18, 2)
+  taxRate     Decimal @default(0) @db.Decimal(6, 3)
+  taxAmount   Decimal @default(0) @db.Decimal(18, 2)
+  bill        Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
+  account     Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([billId])
+}
+
+model BillPayment {
+  id             String      @id @default(uuid()) @db.Uuid
+  billId         String      @db.Uuid
+  bankAccountId  String      @db.Uuid
+  date           DateTime    @db.Date
+  amount         Decimal     @db.Decimal(18, 2)
+  whtAmount      Decimal     @default(0) @db.Decimal(18, 2)
+  reference      String?
+  journalEntryId String      @db.Uuid
+  reversedAt     DateTime?
+  createdById    String      @db.Uuid
+  createdAt      DateTime    @default(now())
+  bill           Bill        @relation(fields: [billId], references: [id], onDelete: Restrict)
+  bankAccount    BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+
+  @@index([billId])
+}
+
+model Expense {
+  id             String        @id @default(uuid()) @db.Uuid
+  number         String        @unique
+  date           DateTime      @db.Date
+  accountId      String        @db.Uuid
+  bankAccountId  String        @db.Uuid
+  engagementId   String?       @db.Uuid
+  description    String
+  amount         Decimal       @db.Decimal(18, 2)
+  status         ExpenseStatus @default(SUBMITTED)
+  createdById    String        @db.Uuid
+  decidedById    String?       @db.Uuid
+  decidedAt      DateTime?
+  journalEntryId String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+  account        Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  bankAccount    BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  engagement     Engagement?   @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  createdBy      User          @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status, date])
+  @@index([engagementId])
+}
+
+// ───────────── Billing ─────────────
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+  CHEQUE
+  CARD
+  OTHER
+}
+
+enum Frequency {
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+model Invoice {
+  id             String            @id @default(uuid()) @db.Uuid
+  number         String            @unique
+  clientId       String            @db.Uuid
+  engagementId   String?           @db.Uuid
+  recurringId    String?           @db.Uuid
+  status         InvoiceStatus     @default(DRAFT)
+  issueDate      DateTime          @db.Date
+  dueDate        DateTime          @db.Date
+  subtotal       Decimal           @db.Decimal(18, 2)
+  discountTotal  Decimal           @default(0) @db.Decimal(18, 2)
+  taxTotal       Decimal           @default(0) @db.Decimal(18, 2)
+  total          Decimal           @db.Decimal(18, 2)
+  amountPaid     Decimal           @default(0) @db.Decimal(18, 2)
+  amountCredited Decimal           @default(0) @db.Decimal(18, 2)
+  balance        Decimal           @db.Decimal(18, 2)
+  notes          String            @default("")
+  journalEntryId String?           @db.Uuid
+  createdById    String            @db.Uuid
+  issuedAt       DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  client         Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  engagement     Engagement?       @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  recurring      RecurringInvoice? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  items          InvoiceItem[]
+  payments       Payment[]
+  creditNotes    CreditNote[]
+  timeEntries    TimeEntry[]
+
+  @@index([clientId])
+  @@index([engagementId])
+  @@index([status, dueDate])
+  @@index([issueDate])
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  invoiceId   String  @db.Uuid
+  lineNo      Int
+  description String
+  quantity    Decimal @db.Decimal(12, 2)
+  unitPrice   Decimal @db.Decimal(18, 2)
+  discountPct Decimal @default(0) @db.Decimal(6, 3)
+  taxRate     Decimal @default(0) @db.Decimal(6, 3)
+  netAmount   Decimal @db.Decimal(18, 2)
+  taxAmount   Decimal @db.Decimal(18, 2)
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, lineNo])
+}
+
+model RecurringInvoice {
+  id           String      @id @default(uuid()) @db.Uuid
+  clientId     String      @db.Uuid
+  engagementId String?     @db.Uuid
+  name         String
+  frequency    Frequency
+  nextRunDate  DateTime    @db.Date
+  endDate      DateTime?   @db.Date
+  autoIssue    Boolean     @default(false)
+  isActive     Boolean     @default(true)
+  items        Json
+  notes        String      @default("")
+  createdById  String      @db.Uuid
+  createdAt    DateTime    @default(now())
+  client       Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  invoices     Invoice[]
+
+  @@index([isActive, nextRunDate])
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  number         String        @unique
+  clientId       String        @db.Uuid
+  invoiceId      String        @db.Uuid
+  bankAccountId  String        @db.Uuid
+  date           DateTime      @db.Date
+  amount         Decimal       @db.Decimal(18, 2)
+  whtAmount      Decimal       @default(0) @db.Decimal(18, 2)
+  method         PaymentMethod
+  reference      String?
+  journalEntryId String        @db.Uuid
+  reversedAt     DateTime?
+  createdById    String        @db.Uuid
+  createdAt      DateTime      @default(now())
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoice        Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  bankAccount    BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@index([clientId])
+  @@index([date])
+}
+
+model CreditNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  number         String   @unique
+  invoiceId      String   @db.Uuid
+  date           DateTime @db.Date
+  netAmount      Decimal  @db.Decimal(18, 2)
+  taxAmount      Decimal  @db.Decimal(18, 2)
+  total          Decimal  @db.Decimal(18, 2)
+  reason         String
+  journalEntryId String   @db.Uuid
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now())
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+}
+
+// ───────────── Tax ─────────────
+
+enum TaxType {
+  CIT
+  PIT
+  VAT
+  WHT
+  PAYE
+}
+
+enum RuleStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum TaxStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  IN_REVIEW
+  APPROVED
+  FILED
+}
+
+enum ComputationStatus {
+  DRAFT
+  REVIEWED
+  REJECTED
+}
+
+enum AssessmentStatus {
+  RECEIVED
+  OBJECTED
+  AGREED
+  SETTLED
+}
+
+model TaxRuleSet {
+  id            String           @id @default(uuid()) @db.Uuid
+  taxType       TaxType
+  version       Int
+  name          String
+  effectiveFrom DateTime         @db.Date
+  effectiveTo   DateTime?        @db.Date
+  status        RuleStatus       @default(DRAFT)
+  config        Json
+  source        String           @default("")
+  verifiedById  String?          @db.Uuid
+  verifiedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  computations  TaxComputation[]
+
+  @@unique([taxType, version])
+  @@index([taxType, status, effectiveFrom])
+}
+
+/// Drives the filing calendar: when each return falls due.
+model TaxObligation {
+  id        String    @id @default(uuid()) @db.Uuid
+  taxType   TaxType
+  name      String    @unique
+  frequency Frequency
+  dueMonths Int
+  dueDay    Int
+  isActive  Boolean   @default(true)
+}
+
+model TaxRecord {
+  id           String           @id @default(uuid()) @db.Uuid
+  clientId     String           @db.Uuid
+  engagementId String?          @db.Uuid
+  taxType      TaxType
+  period       String
+  periodStart  DateTime         @db.Date
+  periodEnd    DateTime         @db.Date
+  dueDate      DateTime         @db.Date
+  status       TaxStatus        @default(NOT_STARTED)
+  taxDue       Decimal          @default(0) @db.Decimal(18, 2)
+  amountPaid   Decimal          @default(0) @db.Decimal(18, 2)
+  preparerId   String?          @db.Uuid
+  filedAt      DateTime?        @db.Date
+  filingRef    String?
+  notes        String           @default("")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  engagement   Engagement?      @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  preparer     User?            @relation("TaxPreparer", fields: [preparerId], references: [id], onDelete: SetNull)
+  computations TaxComputation[]
+  payments     TaxPayment[]
+  assessments  TaxAssessment[]
+  documents    Document[]
+
+  @@unique([clientId, taxType, periodStart, periodEnd])
+  @@index([dueDate, status])
+}
+
+model TaxComputation {
+  id           String            @id @default(uuid()) @db.Uuid
+  taxRecordId  String            @db.Uuid
+  ruleSetId    String            @db.Uuid
+  inputs       Json
+  result       Json
+  taxDue       Decimal           @db.Decimal(18, 2)
+  status       ComputationStatus @default(DRAFT)
+  preparedById String            @db.Uuid
+  reviewedById String?           @db.Uuid
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime          @default(now())
+  taxRecord    TaxRecord         @relation(fields: [taxRecordId], references: [id], onDelete: Restrict)
+  ruleSet      TaxRuleSet        @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+
+  @@index([taxRecordId, createdAt])
+}
+
+model TaxPayment {
+  id          String    @id @default(uuid()) @db.Uuid
+  taxRecordId String    @db.Uuid
+  date        DateTime  @db.Date
+  amount      Decimal   @db.Decimal(18, 2)
+  reference   String
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  taxRecord   TaxRecord @relation(fields: [taxRecordId], references: [id], onDelete: Restrict)
+
+  @@index([taxRecordId])
+}
+
+model TaxAssessment {
+  id                String           @id @default(uuid()) @db.Uuid
+  taxRecordId       String           @db.Uuid
+  reference         String
+  receivedDate      DateTime         @db.Date
+  objectionDeadline DateTime?        @db.Date
+  amount            Decimal          @db.Decimal(18, 2)
+  status            AssessmentStatus @default(RECEIVED)
+  notes             String           @default("")
+  taxRecord         TaxRecord        @relation(fields: [taxRecordId], references: [id], onDelete: Restrict)
+
+  @@index([taxRecordId])
+}
+
+// ───────────── Audit and assurance ─────────────
+
+enum AuditStage {
+  PLANNING
+  FIELDWORK
+  REVIEW
+  COMPLETED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ChecklistStatus {
+  PENDING
+  DONE
+  NOT_APPLICABLE
+}
+
+enum PaperStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  RETURNED
+}
+
+enum FindingStatus {
+  OPEN
+  RESPONDED
+  RESOLVED
+}
+
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+}
+
+model AuditEngagement {
+  id                     String               @id @default(uuid()) @db.Uuid
+  engagementId           String               @unique @db.Uuid
+  framework              String               @default("IFRS")
+  periodEnd              DateTime             @db.Date
+  stage                  AuditStage           @default(PLANNING)
+  scope                  String               @default("")
+  strategy               String               @default("")
+  materiality            Decimal              @default(0) @db.Decimal(18, 2)
+  performanceMateriality Decimal              @default(0) @db.Decimal(18, 2)
+  opinion                String?
+  conclusion             String               @default("")
+  completedAt            DateTime?
+  completedById          String?              @db.Uuid
+  createdAt              DateTime             @default(now())
+  engagement             Engagement           @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  checklist              AuditChecklistItem[]
+  risks                  AuditRisk[]
+  workingPapers          WorkingPaper[]
+  findings               AuditFinding[]
+}
+
+model AuditChecklistItem {
+  id            String          @id @default(uuid()) @db.Uuid
+  auditId       String          @db.Uuid
+  section       String
+  procedure     String
+  status        ChecklistStatus @default(PENDING)
+  note          String          @default("")
+  completedById String?         @db.Uuid
+  completedAt   DateTime?
+  sortOrder     Int             @default(0)
+  audit         AuditEngagement @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId])
+}
+
+model AuditRisk {
+  id          String          @id @default(uuid()) @db.Uuid
+  auditId     String          @db.Uuid
+  area        String
+  assertion   String
+  description String
+  inherent    RiskLevel
+  control     RiskLevel
+  response    String
+  audit       AuditEngagement @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId])
+}
+
+model WorkingPaper {
+  id         String          @id @default(uuid()) @db.Uuid
+  auditId    String          @db.Uuid
+  reference  String
+  title      String
+  objective  String          @default("")
+  workDone   String          @default("")
+  conclusion String          @default("")
+  status     PaperStatus     @default(DRAFT)
+  preparerId String          @db.Uuid
+  reviewerId String?         @db.Uuid
+  reviewNote String?
+  reviewedAt DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  audit      AuditEngagement @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  preparer   User            @relation("PaperPreparer", fields: [preparerId], references: [id], onDelete: Restrict)
+  reviewer   User?           @relation("PaperReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  evidence   Document[]
+
+  @@unique([auditId, reference])
+}
+
+model AuditFinding {
+  id                 String             @id @default(uuid()) @db.Uuid
+  auditId            String             @db.Uuid
+  title              String
+  severity           RiskLevel
+  condition          String
+  effect             String             @default("")
+  recommendation     String
+  managementResponse String             @default("")
+  status             FindingStatus      @default(OPEN)
+  createdAt          DateTime           @default(now())
+  audit              AuditEngagement    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  actions            CorrectiveAction[]
+
+  @@index([auditId])
+}
+
+model CorrectiveAction {
+  id          String       @id @default(uuid()) @db.Uuid
+  findingId   String       @db.Uuid
+  action      String
+  owner       String
+  dueDate     DateTime     @db.Date
+  status      ActionStatus @default(OPEN)
+  completedAt DateTime?
+  finding     AuditFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+
+  @@index([findingId])
+}
+
+// ───────────── People ─────────────
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum EmployeeStatus {
+  ONBOARDING
+  ACTIVE
+  ON_LEAVE
+  EXITED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  REMOTE
+  LATE
+  ABSENT
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayrollStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+model Department {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  employees Employee[]
+  jobTitles JobTitle[]
+}
+
+model JobTitle {
+  id           String      @id @default(uuid()) @db.Uuid
+  name         String      @unique
+  departmentId String?     @db.Uuid
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employees    Employee[]
+}
+
+model Employee {
+  id              String              @id @default(uuid()) @db.Uuid
+  number          String              @unique
+  userId          String?             @unique @db.Uuid
+  firstName       String
+  lastName        String
+  email           String              @unique
+  phone           String?
+  address         String?
+  departmentId    String?             @db.Uuid
+  jobTitleId      String?             @db.Uuid
+  managerId       String?             @db.Uuid
+  employmentType  EmploymentType      @default(FULL_TIME)
+  status          EmployeeStatus      @default(ACTIVE)
+  hireDate        DateTime            @db.Date
+  exitDate        DateTime?           @db.Date
+  annualLeaveDays Int                 @default(20)
+  basicSalary     Decimal             @default(0) @db.Decimal(18, 2)
+  allowances      Decimal             @default(0) @db.Decimal(18, 2)
+  annualRent      Decimal             @default(0) @db.Decimal(18, 2)
+  hourlyCost      Decimal             @default(0) @db.Decimal(18, 2)
+  /// Encrypted with AES-256-GCM before storage.
+  bankDetailsEnc  String?
+  taxIdEnc        String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department      Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  jobTitle        JobTitle?           @relation(fields: [jobTitleId], references: [id], onDelete: SetNull)
+  manager         Employee?           @relation("Manager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports         Employee[]          @relation("Manager")
+  attendance      Attendance[]
+  leave           LeaveRequest[]
+  reviews         PerformanceReview[]
+  onboarding      OnboardingItem[]
+  payroll         PayrollRecord[]
+  documents       Document[]
+
+  @@index([departmentId])
+  @@index([managerId])
+}
+
+model Attendance {
+  id         String           @id @default(uuid()) @db.Uuid
+  employeeId String           @db.Uuid
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  clockIn    DateTime?
+  clockOut   DateTime?
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+model LeaveRequest {
+  id          String      @id @default(uuid()) @db.Uuid
+  employeeId  String      @db.Uuid
+  type        String
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date
+  days        Int
+  reason      String      @default("")
+  status      LeaveStatus @default(PENDING)
+  decidedById String?     @db.Uuid
+  decidedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  employee    Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model PerformanceReview {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeId   String   @db.Uuid
+  reviewerId   String   @db.Uuid
+  period       String
+  rating       Int
+  strengths    String   @default("")
+  improvements String   @default("")
+  goals        String   @default("")
+  createdAt    DateTime @default(now())
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+}
+
+model OnboardingItem {
+  id          String    @id @default(uuid()) @db.Uuid
+  employeeId  String    @db.Uuid
+  title       String
+  completedAt DateTime?
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+}
+
+model PayrollRun {
+  id             String          @id @default(uuid()) @db.Uuid
+  period         String          @unique
+  payDate        DateTime        @db.Date
+  status         PayrollStatus   @default(DRAFT)
+  createdById    String          @db.Uuid
+  approvedById   String?         @db.Uuid
+  journalEntryId String?         @db.Uuid
+  paymentEntryId String?         @db.Uuid
+  createdAt      DateTime        @default(now())
+  records        PayrollRecord[]
+}
+
+model PayrollRecord {
+  id              String     @id @default(uuid()) @db.Uuid
+  runId           String     @db.Uuid
+  employeeId      String     @db.Uuid
+  basic           Decimal    @db.Decimal(18, 2)
+  allowances      Decimal    @db.Decimal(18, 2)
+  gross           Decimal    @db.Decimal(18, 2)
+  pensionEmployee Decimal    @db.Decimal(18, 2)
+  pensionEmployer Decimal    @db.Decimal(18, 2)
+  paye            Decimal    @db.Decimal(18, 2)
+  otherDeductions Decimal    @default(0) @db.Decimal(18, 2)
+  net             Decimal    @db.Decimal(18, 2)
+  run             PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee        Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+}
+
+// ───────────── Documents ─────────────
+
+enum DocumentStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model DocumentFolder {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String
+  parentId     String?          @db.Uuid
+  clientId     String?          @db.Uuid
+  engagementId String?          @db.Uuid
+  createdAt    DateTime         @default(now())
+  parent       DocumentFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     DocumentFolder[] @relation("FolderTree")
+  client       Client?          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  engagement   Engagement?      @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  documents    Document[]
+
+  @@index([clientId])
+  @@index([engagementId])
+  @@index([parentId])
+}
+
+model Document {
+  id             String              @id @default(uuid()) @db.Uuid
+  name           String
+  category       String
+  status         DocumentStatus      @default(DRAFT)
+  restricted     Boolean             @default(false)
+  expiresAt      DateTime?           @db.Date
+  folderId       String?             @db.Uuid
+  clientId       String?             @db.Uuid
+  engagementId   String?             @db.Uuid
+  employeeId     String?             @db.Uuid
+  workingPaperId String?             @db.Uuid
+  taxRecordId    String?             @db.Uuid
+  createdById    String              @db.Uuid
+  decidedById    String?             @db.Uuid
+  decidedAt      DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  folder         DocumentFolder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  client         Client?             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  engagement     Engagement?         @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  employee       Employee?           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  workingPaper   WorkingPaper?       @relation(fields: [workingPaperId], references: [id], onDelete: SetNull)
+  taxRecord      TaxRecord?          @relation(fields: [taxRecordId], references: [id], onDelete: SetNull)
+  versions       DocumentVersion[]
+  grants         DocumentGrant[]
+  accessLogs     DocumentAccessLog[]
+
+  @@index([clientId])
+  @@index([engagementId])
+  @@index([employeeId])
+  @@index([folderId])
+  @@index([expiresAt])
+}
+
+model DocumentVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  documentId   String   @db.Uuid
+  version      Int
+  fileName     String
+  storageKey   String   @unique
+  mimeType     String
+  size         Int
+  sha256       String
+  uploadedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+  document     Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, version])
+}
+
+model DocumentGrant {
+  documentId String   @db.Uuid
+  userId     String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, userId])
+  @@index([userId])
+}
+
+/// Append-only.
+model DocumentAccessLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @db.Uuid
+  userId     String   @db.Uuid
+  version    Int
+  action     String
+  ip         String?
+  createdAt  DateTime @default(now())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([documentId, createdAt])
+}
+
+// ───────────── Communication and automation ─────────────
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  NOT_CONFIGURED
+}
+
+enum RunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  title     String
+  body      String    @default("")
+  link      String?
+  /// Stops an automation from repeating the same reminder.
+  dedupeKey String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+}
+
+model NotificationPreference {
+  userId String  @db.Uuid
+  type   String
+  inApp  Boolean @default(true)
+  email  Boolean @default(false)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+}
+
+model Announcement {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String    @db.Uuid
+  title     String
+  body      String
+  pinned    Boolean   @default(false)
+  expiresAt DateTime? @db.Date
+  createdAt DateTime  @default(now())
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+}
+
+model EmailMessage {
+  id        String      @id @default(uuid()) @db.Uuid
+  to        String
+  subject   String
+  body      String
+  status    EmailStatus @default(QUEUED)
+  dedupeKey String?     @unique
+  error     String?
+  createdAt DateTime    @default(now())
+  sentAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model AutomationRule {
+  id          String          @id @default(uuid()) @db.Uuid
+  key         String          @unique
+  name        String
+  description String
+  enabled     Boolean         @default(true)
+  config      Json
+  updatedAt   DateTime        @updatedAt
+  runs        AutomationRun[]
+}
+
+model AutomationRun {
+  id         String         @id @default(uuid()) @db.Uuid
+  ruleId     String         @db.Uuid
+  status     RunStatus      @default(RUNNING)
+  affected   Int            @default(0)
+  error      String?
+  startedAt  DateTime       @default(now())
+  finishedAt DateTime?
+  rule       AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId, startedAt])
+}
+
+model BackupRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  status     RunStatus @default(RUNNING)
+  trigger    String
+  storageKey String?
+  size       Int?
+  sha256     String?
+  error      String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([startedAt])
+}

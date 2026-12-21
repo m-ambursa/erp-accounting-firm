@@ -1,0 +1,1 @@
+{ "extends": "@ap/config/tsconfig.base.json", "compilerOptions": { "outDir": "dist", "rootDir": ".", "experimentalDecorators": true, "emitDecoratorMetadata": true, "declaration": false, "types": ["node", "multer"], "noEmit": true }, "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"] }
