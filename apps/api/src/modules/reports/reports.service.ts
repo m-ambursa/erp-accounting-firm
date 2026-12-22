@@ -3,7 +3,7 @@ import { ageingBucket, AGEING_BUCKETS, D, round2, sum, type Amount } from '@ap/s
 import type { PermissionKey } from '@ap/types';
 import { AccessService } from '../../core/access.service.js';
 import type { AuthUser } from '../../core/auth.js';
-import { iso } from '../../core/http.js';
+import { iso, readableDate } from '../../core/http.js';
 import type { Column, ReportTable } from '../../core/output.js';
 import { PrismaService } from '../../core/prisma.service.js';
 import { profitability } from '../engagements/engagements.service.js';
@@ -12,7 +12,7 @@ import { compliance, TAX_NAMES } from '../tax/tax.service.js';
 
 interface Range { from: Date; to: Date }
 type Row = Record<string, unknown>;
-const long = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const long = readableDate;
 interface Def { title: string; description: string; group: string; dates: 'range' | 'asOf'; needs: PermissionKey[]; run: (u: AuthUser, r: Range) => Promise<Omit<ReportTable, 'title' | 'subtitle'>> }
 
 const m = (key: string, label: string, width = 1.3): Column => ({ key, label, money: true, width });

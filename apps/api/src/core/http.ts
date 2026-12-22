@@ -67,6 +67,8 @@ export const like = (q: string) => ({ contains: q, mode: 'insensitive' as const 
 export const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
 export const dayOrNull = <T extends string | null | undefined>(s: T) => (s ? day(s) : s) as T extends string ? Date : T extends null ? null : Date | null | undefined;
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** 5 Jan 2026, for people to read. */
+export const readableDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** The stretch to compare with: the same days one or more months earlier when the range starts on the 1st, otherwise the days just before it. */
 export function periodBefore(from: Date, to: Date) {
   const DAY = 86_400_000;

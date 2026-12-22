@@ -8,7 +8,7 @@ import type { InvoiceStatus } from '../../generated/prisma/enums.js';
 import { AccessService } from '../../core/access.service.js';
 import { ActivityService } from '../../core/activity.service.js';
 import type { AuthUser } from '../../core/auth.js';
-import { conflict, day, dayOrNull, invalid, iso, like, orderBy, page, paging, today } from '../../core/http.js';
+import { conflict, day, dayOrNull, invalid, iso, like, orderBy, page, paging, today, readableDate } from '../../core/http.js';
 import { ACC } from '../../core/ledger-accounts.js';
 import { Pdf, pdfFile, money } from '../../core/output.js';
 import { PostingService } from '../../core/posting.service.js';
@@ -199,7 +199,7 @@ export class InvoicesService {
     const [i, s] = await Promise.all([this.get(u, id), this.settings.all()]);
     const cur = s.currency.code;
     const pdf = new Pdf(s, i.status === 'DRAFT' ? 'DRAFT INVOICE' : i.status === 'VOID' ? 'VOID INVOICE' : 'INVOICE');
-    pdf.pairs([['Invoice number', i.number], ['Issue date', iso(i.issueDate)], ['Due date', iso(i.dueDate)], ['Bill to', i.client.name], ['Address', i.client.billingAddress ?? i.client.address ?? '-'], ...(i.client.tin ? [['Client TIN', i.client.tin] as [string, string]] : []), ...(i.engagement ? [['Engagement', `${i.engagement.code} ${i.engagement.name}`] as [string, string]] : []), ...(s.firm.tin ? [['Our TIN', s.firm.tin] as [string, string]] : [])]);
+    pdf.pairs([['Invoice number', i.number], ['Issue date', readableDate(i.issueDate)], ['Due date', readableDate(i.dueDate)], ['Bill to', i.client.name], ['Address', i.client.billingAddress ?? i.client.address ?? '-'], ...(i.client.tin ? [['Client TIN', i.client.tin] as [string, string]] : []), ...(i.engagement ? [['Engagement', `${i.engagement.code} ${i.engagement.name}`] as [string, string]] : []), ...(s.firm.tin ? [['Our TIN', s.firm.tin] as [string, string]] : [])]);
     pdf.doc.moveDown(0.8);
     pdf.table([{ key: 'description', label: 'Description', width: 4 }, { key: 'quantity', label: 'Qty', money: true }, { key: 'unitPrice', label: 'Unit price', money: true, width: 1.6 }, { key: 'disc', label: 'Discount' }, { key: 'tax', label: 'VAT' }, { key: 'netAmount', label: `Amount (${cur})`, money: true, width: 1.7 }],
       i.items.map((x) => ({ ...x, disc: D(x.discountPct).isZero() ? '' : `${D(x.discountPct)}%`, tax: `${D(x.taxRate)}%` })));
@@ -213,7 +213,7 @@ export class InvoicesService {
     const [i, s] = await Promise.all([this.get(u, c.invoiceId), this.settings.all()]);
     const pdf = new Pdf(s, 'CREDIT NOTE');
     const cur = s.currency.code;
-    pdf.pairs([['Credit note', c.number], ['Date', iso(c.date)], ['Client', i.client.name], ['Against invoice', i.number], ['Reason', c.reason], ['Net', `${cur} ${money(c.netAmount)}`], ['VAT', `${cur} ${money(c.taxAmount)}`], ['Total credited', `${cur} ${money(c.total)}`]]);
+    pdf.pairs([['Credit note', c.number], ['Date', readableDate(c.date)], ['Client', i.client.name], ['Against invoice', i.number], ['Reason', c.reason], ['Net', `${cur} ${money(c.netAmount)}`], ['VAT', `${cur} ${money(c.taxAmount)}`], ['Total credited', `${cur} ${money(c.total)}`]]);
     return pdfFile(await pdf.end(s.firm.legalName), c.number);
   }
 }
