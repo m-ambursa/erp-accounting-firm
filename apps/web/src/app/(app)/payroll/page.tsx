@@ -1,6 +1,6 @@
 'use client';
 import { payrollPaySchema, payrollRunSchema } from '@ap/shared';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Alert, Empty, Facts, Load, PageHeader, Panel, Pill, useConfirm } from '@/components/app/bits';
 import { DataTable, MiniTable } from '@/components/app/data-table';
 import { FormDialog } from '@/components/app/form';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useUser } from '@/lib/auth';
 import { date, figure, money, monthName, person, today } from '@/lib/format';
+import { patchAddress } from '@/lib/address';
 import { useDownload, useGet, useSend } from '@/lib/hooks';
 import type { PayrollDetail, PayrollRun, Payslip } from '@/lib/types';
 
@@ -34,7 +35,7 @@ function Mine() {
   return <Panel title="My payslips"><Load of={r}>{(list) => !list.length ? <Empty title="No payslips yet" body="They appear here once a payroll is approved." /> : <MiniTable caption="My payslips" rows={list} keyOf={(x) => x.id} columns={[{ key: 'p', label: 'Month', cell: (x) => month(x.run.period) }, { key: 'g', label: 'Gross', right: true, cell: (x) => figure(x.gross) }, { key: 'd', label: 'Deductions', right: true, cell: (x) => figure(Number(x.gross) - Number(x.net)) }, { key: 'n', label: 'Net pay', right: true, cell: (x) => figure(x.net) }, { key: 'x', label: '', right: true, cell: (x) => <Button size="sm" variant="ghost" disabled={dl.busy} onClick={() => void dl.run(`/payroll/records/${x.id}/payslip`)}>PDF<span className="sr-only"> for {month(x.run.period)}</span></Button> }]} />}</Load></Panel>;
 }
 export default function Payroll() {
-  const { can } = useUser(); const router = useRouter(); const run = useSearchParams().get('run'); const read = can('payroll.read'); const show = (id: string | null) => router.replace(id ? `/payroll?run=${id}` : '/payroll', { scroll: false });
+  const { can } = useUser(); const run = useSearchParams().get('run'); const read = can('payroll.read'); const show = (id: string | null) => patchAddress({ run: id });
   const add = can('payroll.run') && <FormDialog<{ id: string }> add="Prepare payroll" title="Prepare payroll" description="Creates a draft for every active employee with pay details." schema={payrollRunSchema} values={{ period: today().slice(0, 7), payDate: today() }} fields={[{ name: 'period', label: 'Month', type: 'month', required: true }, { name: 'payDate', label: 'Pay date', type: 'date', required: true }]} submitLabel="Prepare" submit={{ path: '/payroll', success: 'Draft payroll prepared' }} onDone={(p) => show(p.id)} />;
   return (
     <>

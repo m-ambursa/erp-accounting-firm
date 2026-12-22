@@ -32,3 +32,15 @@ test('works on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page, 'amina.bello'); await page.getByRole('button', { name: 'Open menu' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Clients' }).click(); await expect(page.getByRole('heading', { name: 'Clients', level: 1 })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+test('opening a record straight after typing in the search box keeps both', async ({ page }) => {
+  // Clicks in the page itself, well inside the pause before the search is applied.
+  const typeThenClick = (selector: string) => page.evaluate((s) => {
+    const box = document.querySelector<HTMLInputElement>('main input[type=search]')!; const target = document.querySelector<HTMLElement>(s)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'a'); box.dispatchEvent(new Event('input', { bubbles: true }));
+    return new Promise<void>((ok) => setTimeout(() => { target.click(); ok(); }, 280));
+  }, selector);
+  await signIn(page, 'amina.bello', '/tasks'); await expect(page.locator('main tbody td button').first()).toBeVisible();
+  await typeThenClick('main tbody td button'); await page.waitForTimeout(1_000); await expect(page.getByRole('dialog')).toBeVisible(); await expect(page).toHaveURL(/q=a/); await expect(page).toHaveURL(/task=/);
+  await page.goto('/clients'); await expect(page.locator('main tbody td a').first()).toBeVisible();
+  await typeThenClick('main tbody td a'); await page.waitForTimeout(1_000); await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}/); await page.goBack(); await expect(page).toHaveURL(/\/clients\?q=a/);
+});

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { patchAddress, type AddressPatch } from '@/lib/address';
 import type { Params } from '@/lib/api';
 import { usePage } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -20,13 +21,12 @@ export interface RowAction { label: string; run: () => void; danger?: boolean }
 
 /** List state lives in the address bar, so a filtered view can be bookmarked, shared and returned to. */
 function useListState(local: boolean) {
-  const router = useRouter(); const pathname = usePathname(); const search = useSearchParams();
+  const search = useSearchParams();
   const [own, setOwn] = useState<Record<string, string>>({});
   const state = useMemo(() => (local ? own : Object.fromEntries(search.entries())), [local, own, search]);
-  const set = (patch: Record<string, string | undefined>) => {
-    const merged: Record<string, string | undefined> = { ...state, page: undefined, ...patch };
-    const next = Object.fromEntries(Object.entries(merged).filter((e): e is [string, string] => !!e[1]));
-    if (local) setOwn(next); else router.replace(`${pathname}${Object.keys(next).length ? `?${new URLSearchParams(next)}` : ''}`, { scroll: false });
+  const set = (patch: AddressPatch) => {
+    const change: AddressPatch = { page: undefined, ...patch };
+    if (local) setOwn((now) => Object.fromEntries(Object.entries({ ...now, ...change }).filter((e): e is [string, string] => !!e[1]))); else patchAddress(change);
   };
   return [state, set] as const;
 }
@@ -36,10 +36,18 @@ export function DataTable<T extends { id: string }>({ path, columns, params, fil
   empty: { title: string; body?: ReactNode; action?: ReactNode }; toolbar?: ReactNode; select?: { ids: string[]; onChange: (ids: string[]) => void; can?: (r: T) => boolean }; pageSize?: number; caption: string;
 }) {
   const [state, set] = useListState(local);
-  const router = useRouter();
+  const router = useRouter(); const pathname = usePathname();
   const [text, setText] = useState(state.q ?? '');
   const latest = useRef(set); latest.current = set;
-  useEffect(() => { if (text === (state.q ?? '')) return; const t = setTimeout(() => latest.current({ q: text || undefined }), 300); return () => clearTimeout(t); }, [text, state.q]);
+  const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (text === (state.q ?? '')) return;
+    // Someone may have moved on to another page by the time this runs.
+    const t = setTimeout(() => { waiting.current = null; if (local || window.location.pathname === pathname) latest.current({ q: text || undefined }); }, 300);
+    waiting.current = t; return () => { clearTimeout(t); waiting.current = null; };
+  }, [text, state.q, local, pathname]);
+  /** Applies a search still waiting, so that going back returns to it. */
+  const settle = () => { if (!waiting.current) return; clearTimeout(waiting.current); waiting.current = null; set({ q: text || undefined }); };
 
   const own = Object.fromEntries(filters.map((f) => [f.key, state[f.key]]));
   const page = Math.max(1, Number(state.page) || 1);
@@ -68,7 +76,7 @@ export function DataTable<T extends { id: string }>({ path, columns, params, fil
         filtered ? <Empty title="Nothing matches" body="Try fewer or different filters." action={<Button variant="outline" size="sm" onClick={clear}>Clear filters</Button>} /> : <Empty {...empty} />
       ) : (
         <>
-          <div className="relative -mx-1 relative overflow-x-auto px-1" tabIndex={0} role="region" aria-label={caption} aria-busy={r.isFetching}>
+          <div className="relative -mx-1 relative overflow-x-auto px-1" tabIndex={0} role="region" aria-label={caption} aria-busy={r.isFetching} onClickCapture={settle}>
             <table className={cn('w-full border-separate border-spacing-y-1 text-sm transition-opacity max-md:min-w-[46rem]', r.isPlaceholderData && 'opacity-60')}>
               <caption className="sr-only">{caption}</caption>
               <thead>

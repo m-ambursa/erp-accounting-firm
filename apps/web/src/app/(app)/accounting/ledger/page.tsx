@@ -1,13 +1,14 @@
 'use client';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Alert, Empty, Failed, Loading, PageHeader, Panel, Pill } from '@/components/app/bits';
 import { MiniTable } from '@/components/app/data-table';
 import { Combo } from '@/components/app/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { date, figure, label, money, today } from '@/lib/format';
+import { patchAddress } from '@/lib/address';
 import { useGet, usePage } from '@/lib/hooks';
 import type { AccountLedger, TrialBalance } from '@/lib/types';
 import { useDownload } from '@/lib/hooks';
@@ -15,9 +16,9 @@ import { useUser } from '@/lib/auth';
 
 /** With no account chosen this is the trial balance; choosing one opens its postings. */
 export default function GeneralLedger() {
-  const router = useRouter(); const path = usePathname(); const s = useSearchParams(); const { can } = useUser(); const dl = useDownload();
+  const s = useSearchParams(); const { can } = useUser(); const dl = useDownload();
   const account = s.get('account'); const from = s.get('from') ?? ''; const to = s.get('to') ?? ''; const page = Number(s.get('page')) || 1;
-  const set = (p: Record<string, string>) => { const n = new URLSearchParams(s); n.delete('page'); for (const [k, v] of Object.entries(p)) if (v) n.set(k, v); else n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); };
+  const set = (p: Record<string, string>) => patchAddress({ page: undefined, ...p });
   const tb = useGet<TrialBalance>(account ? null : '/ledger/trial-balance', { asOf: to || today() });
   const led = usePage<never>(account ? `/ledger/accounts/${account}` : null, { from, to, page, pageSize: 50 }); const d = led.data?.data as unknown as AccountLedger | undefined; const meta = led.data?.meta;
   return (

@@ -1,12 +1,13 @@
 'use client';
 import { E, taskSchema, taskUpdateSchema } from '@ap/shared';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUser } from '@/lib/auth';
 import { date, daysUntil, dueIn, label, num, person } from '@/lib/format';
 import { useGet, useSend } from '@/lib/hooks';
+import { patchAddress } from '@/lib/address';
 import type { EngagementOption, Task } from '@/lib/types';
 import { Facts, Pill, useConfirm } from './bits';
 import { DataTable, type Filter } from './data-table';
@@ -56,9 +57,9 @@ function LinkedTask({ id, onClose }: { id: string; onClose: () => void }) {
   return r.error ? <Sheet open onOpenChange={onClose}><SheetContent><SheetHeader><SheetTitle>Task not found</SheetTitle><SheetDescription>It was removed, or you are no longer assigned to it.</SheetDescription></SheetHeader></SheetContent></Sheet> : null;
 }
 export function TasksTable({ engagementId }: { engagementId?: string }) {
-  const router = useRouter(); const path = usePathname(); const search = useSearchParams(); const [own, setOwn] = useState<string | null>(null);
+  const search = useSearchParams(); const [own, setOwn] = useState<string | null>(null);
   const linked = engagementId ? own : search.get('task');
-  const show = (id: string | null) => { if (engagementId) { setOwn(id); return; } const s = new URLSearchParams(search); if (id) s.set('task', id); else s.delete('task'); router.replace(`${path}${s.size ? `?${s}` : ''}`, { scroll: false }); };
+  const show = (id: string | null) => { if (engagementId) setOwn(id); else patchAddress({ task: id }); };
   const filters: Filter[] = [{ key: 'status', label: 'Status', options: [{ value: 'OPEN', label: 'All open' }, ...opts(E.taskStatus)] }, { key: 'priority', label: 'Priority', options: opts(E.priority) },
     ...(engagementId ? [] : [{ key: 'mine', label: 'Assigned', options: [{ value: 'true', label: 'To me' }] }, { key: 'overdue', label: 'Timing', options: [{ value: 'true', label: 'Overdue' }] }])];
   return (

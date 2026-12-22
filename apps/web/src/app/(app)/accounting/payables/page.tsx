@@ -2,7 +2,7 @@
 import { billPaymentSchema, billSchema, reverseSchema, vendorSchema } from '@ap/shared';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Facts, Load, PageHeader, Panel, Pill, useConfirm } from '@/components/app/bits';
 import { DataTable, MiniTable } from '@/components/app/data-table';
@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUser } from '@/lib/auth';
 import { addDays, date, daysUntil, figure, money, today } from '@/lib/format';
+import { patchAddress } from '@/lib/address';
 import { useGet, useSend } from '@/lib/hooks';
 import type { Bill, BillDetail, Vendor } from '@/lib/types';
 
@@ -50,8 +51,8 @@ function BillSheet({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 export default function Payables() {
-  const { can } = useUser(); const write = can('payables.write'); const router = useRouter(); const s = useSearchParams(); const bill = s.get('bill'); const [adding, setAdding] = useState(false); const [vendor, setVendor] = useState<Vendor | null>(null);
-  const show = (id: string | null) => { const n = new URLSearchParams(s); if (id) n.set('bill', id); else n.delete('bill'); router.replace(`/accounting/payables${n.size ? `?${n}` : ''}`, { scroll: false }); };
+  const { can } = useUser(); const write = can('payables.write'); const s = useSearchParams(); const bill = s.get('bill'); const [adding, setAdding] = useState(false); const [vendor, setVendor] = useState<Vendor | null>(null);
+  const show = (id: string | null) => patchAddress({ bill: id });
   const add = write && <Button onClick={() => setAdding(true)}><Plus />New bill</Button>;
   const addVendor = write && <FormDialog title="New vendor" trigger={<Button size="sm">New vendor</Button>} schema={vendorSchema} fields={vendorFields} values={{ isActive: true }} submit={{ path: '/vendors', success: 'Vendor added' }} />;
   return (

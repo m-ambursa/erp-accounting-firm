@@ -1,7 +1,7 @@
 'use client';
 import { folderSchema } from '@ap/shared';
 import { ChevronRight, Folder } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Load, PageHeader, Panel, useConfirm } from '@/components/app/bits';
 import { DataTable, RowMenu } from '@/components/app/data-table';
@@ -10,6 +10,7 @@ import { FormDialog } from '@/components/app/form';
 import { PageTabs } from '@/components/app/tabs';
 import { Button } from '@/components/ui/button';
 import { useUser } from '@/lib/auth';
+import { patchAddress } from '@/lib/address';
 import { useGet, useSend } from '@/lib/hooks';
 import type { Doc, Folders } from '@/lib/types';
 
@@ -24,8 +25,8 @@ function Browse({ open }: { open: (id: string) => void }) {
   );
 }
 export default function Documents() {
-  const { can } = useUser(); const router = useRouter(); const path = usePathname(); const s = useSearchParams(); const doc = s.get('doc');
-  const show = (id: string | null) => { const n = new URLSearchParams(s); if (id) n.set('doc', id); else n.delete('doc'); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); };
+  const { can } = useUser(); const s = useSearchParams(); const doc = s.get('doc');
+  const show = (id: string | null) => patchAddress({ doc: id });
   const add = can('documents.write') && <UploadDialog pickLinks />;
   return (
     <>

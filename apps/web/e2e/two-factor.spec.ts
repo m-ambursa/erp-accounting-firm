@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { codeAt, stepAt } from '../../api/src/core/totp';
-import { PASSWORD } from './helpers';
+import { authenticator, PASSWORD } from './helpers';
 
 test('two-factor sign-in is set up, then asked for, and a recovery code works once', async ({ page, request }) => {
   // A new person, so that the demo accounts keep signing in with a password alone.
@@ -22,14 +21,14 @@ test('two-factor sign-in is set up, then asked for, and a recovery code works on
   await page.goto('/account?tab=security'); await page.getByRole('button', { name: 'Turn on', exact: true }).click(); const d = page.getByRole('dialog');
   await d.getByLabel(/^Your password/).fill(password); await d.getByRole('button', { name: 'Continue' }).click();
   await expect(d.getByRole('img', { name: /QR code/ })).toBeVisible(); const secret = (await d.getByText(/^([A-Z2-7]{4} ){7}[A-Z2-7]{4}$/).innerText()).replaceAll(' ', '');
-  await d.getByLabel(/^Code shown in the app/).fill(codeAt(secret, stepAt())); await d.getByRole('button', { name: 'Turn on' }).click();
+  await d.getByLabel(/^Code shown in the app/).fill(authenticator(secret)); await d.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.getByText('Two-factor sign-in is on')).toBeVisible(); await page.waitForTimeout(500); await accessible();
   const recovery = await d.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem').first().innerText(); await d.getByRole('button', { name: 'I have saved them' }).click();
   await expect(page.getByText('10 of 10 recovery codes left.')).toBeVisible();
 
   await leave(); await enter(); const code = page.getByLabel(/^Sign-in code/); await expect(code).toBeFocused(); await accessible(); await expect(home).toHaveCount(0);
   // The code used during setup is spent, so this is the next one, which the server accepts early.
-  await code.fill(codeAt(secret, stepAt() + 1)); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(home).toBeVisible();
+  await code.fill(authenticator(secret, 1)); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(home).toBeVisible();
   await leave(); await enter(); await code.fill(recovery); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(home).toBeVisible();
   await leave(); await enter(); await code.fill(recovery); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(page.getByRole('alert').filter({ hasText: /already used/ })).toBeVisible();
 });
