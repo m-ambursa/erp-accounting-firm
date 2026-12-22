@@ -9,12 +9,13 @@ import { conflict, invalid, like, orderBy, page, paging } from '../../core/http.
 import { NotifyService } from '../../core/notify.service.js';
 import { PrismaService, type Tx } from '../../core/prisma.service.js';
 import { AuthService, hashPassword } from '../auth/auth.service.js';
+import { TwoFactorService } from '../auth/two-factor.service.js';
 
-const view = { id: true, email: true, firstName: true, lastName: true, status: true, lastLoginAt: true, lockedUntil: true, createdAt: true, roles: { select: { role: { select: { id: true, key: true, name: true } } } } } satisfies Prisma.UserSelect;
+const view = { id: true, email: true, firstName: true, lastName: true, status: true, lastLoginAt: true, lockedUntil: true, totpEnabledAt: true, createdAt: true, roles: { select: { role: { select: { id: true, key: true, name: true } } } } } satisfies Prisma.UserSelect;
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: PrismaService, private readonly auth: AuthService, private readonly activity: ActivityService, private readonly notify: NotifyService) {}
+  constructor(private readonly db: PrismaService, private readonly auth: AuthService, private readonly activity: ActivityService, private readonly notify: NotifyService, private readonly twoFactor: TwoFactorService) {}
 
   list(q: ListQuery) {
     const where: Prisma.UserWhereInput = q.q ? { OR: [{ email: like(q.q) }, { firstName: like(q.q) }, { lastName: like(q.q) }] } : {};
@@ -76,6 +77,14 @@ export class UsersService {
     await this.checkRoles(u, user.roles.map((r) => r.role.id));
     await this.activity.log(u, { module: 'admin', action: 'user.reset_link', entityType: 'User', entityId: id, summary: `Issued a password link for ${user.email}` });
     return { setupUrl: await this.invite(id, user.email) };
+  }
+
+  async resetTwoFactor(u: AuthUser, id: string) {
+    if (id === u.id) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Change your own two-factor sign-in under My account.' });
+    const user = await this.db.user.findUniqueOrThrow({ where: { id }, select: view });
+    await this.checkRoles(u, user.roles.map((r) => r.role.id));
+    if (!user.totpEnabledAt) throw conflict('Two-factor sign-in is not on for this person.');
+    await this.twoFactor.reset(user, u);
   }
 }
 

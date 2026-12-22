@@ -13,13 +13,18 @@ import { StorageService } from './storage.service.js';
 
 describe('AccessGuard', () => {
   class Routes { @Public() open() {} @Require('clients.read', 'clients.write') both() {} @RequireAny('clients.read', 'admin.logs') either() {} bare() {} }
-  const run = (method: keyof Routes, held: string[], session: unknown = { id: 's', user: { id: 'u', firstName: 'A', lastName: 'B', mustChangePassword: false } }) => {
+  const run = (method: keyof Routes, held: string[], session: unknown = { id: 's', user: { id: 'u', firstName: 'A', lastName: 'B', mustChangePassword: false, totpEnabledAt: null } }, requireTwoFactor = false) => {
     const db = { session: { findFirst: vi.fn().mockResolvedValue(session) }, rolePermission: { findMany: vi.fn().mockResolvedValue(held.map((key) => ({ permission: { key } }))) } };
     const jwt = { verifyAsync: vi.fn().mockResolvedValue({ sub: 'u', sid: 's' }) };
-    const guard = new AccessGuard(new Reflector(), jwt as never, db as never);
+    const guard = new AccessGuard(new Reflector(), jwt as never, db as never, { get: vi.fn().mockResolvedValue({ requireTwoFactor }) } as never);
     const ctx = { getHandler: () => Routes.prototype[method], getClass: () => Routes, switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: 'Bearer t' } }) }) } as unknown as ExecutionContext;
     return guard.canActivate(ctx);
   };
+  it('stops people without two-factor sign-in when the firm requires it', async () => {
+    const user = { id: 'u', firstName: 'A', lastName: 'B', mustChangePassword: false }; const held = ['clients.read'];
+    await expect(run('either', held, { id: 's', user: { ...user, totpEnabledAt: null } }, true)).rejects.toThrow(/two-factor/i);
+    await expect(run('either', held, { id: 's', user: { ...user, totpEnabledAt: new Date() } }, true)).resolves.toBe(true);
+  });
   it('needs every key for Require and one for RequireAny', async () => {
     await expect(run('both', ['clients.read'])).rejects.toThrow(/permission/);
     await expect(run('both', ['clients.read', 'clients.write'])).resolves.toBe(true);

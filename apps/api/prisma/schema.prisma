@@ -28,12 +28,19 @@ model User {
   failedLogins       Int        @default(0)
   lockedUntil        DateTime?
   lastLoginAt        DateTime?
+  /// Authenticator secrets are encrypted by the application.
+  totpSecret         String?
+  totpPendingSecret  String?
+  totpEnabledAt      DateTime?
+  /// The last time step accepted, so that a code works once.
+  totpLastStep       Int        @default(0)
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
   roles          UserRole[]
   sessions       Session[]
   resetTokens    PasswordResetToken[]
+  recoveryCodes  RecoveryCode[]
   loginEvents    LoginEvent[]
   employee       Employee?
   managedClients Client[]
@@ -115,6 +122,16 @@ model Session {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
+}
+
+model RecoveryCode {
+  id       String    @id @default(uuid()) @db.Uuid
+  userId   String    @db.Uuid
+  codeHash String
+  usedAt   DateTime?
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
 }
 
 model PasswordResetToken {

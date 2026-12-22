@@ -46,7 +46,13 @@ export const decisionSchema = z.object({ approve: z.boolean(), note: optText(100
 // ── auth and users ──
 export const passwordSchema = z.string().min(12, 'Use at least 12 characters').max(128)
   .refine((p) => /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p), 'Include upper case, lower case and a number');
-export const loginSchema = z.object({ email: z.email('Enter a valid email').trim().toLowerCase(), password: z.string().min(1, 'Enter your password').max(128) });
+/** Six digits from an authenticator app, or a recovery code however it was typed. */
+export const signInCode = z.string().max(40).transform((v) => v.replace(/[\s-]/g, '').toUpperCase()).pipe(z.string().regex(/^(\d{6}|[A-Z2-7]{16})$/, 'Enter the 6 digits from your app, or a recovery code'));
+export const appCode = z.string().max(20).transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^\d{6}$/, 'Enter the 6 digits from your app'));
+export const loginSchema = z.object({ email: z.email('Enter a valid email').trim().toLowerCase(), password: z.string().min(1, 'Enter your password').max(128), code: signInCode.optional() });
+export const twoFactorSetupSchema = z.object({ password: z.string().min(1, 'Enter your password').max(128), code: signInCode.optional() });
+export const twoFactorConfirmSchema = z.object({ password: z.string().min(1, 'Enter your password').max(128), code: signInCode });
+export const twoFactorEnableSchema = z.object({ code: appCode });
 export const forgotSchema = z.object({ email: z.email('Enter a valid email').trim().toLowerCase() });
 export const resetSchema = z.object({ token: z.string().min(20).max(200), password: passwordSchema });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1, 'Required'), newPassword: passwordSchema });
@@ -176,7 +182,7 @@ export const settingSchemas = {
   invoicing: z.object({ prefix: z.string().regex(/^[A-Z0-9-]{1,10}$/, 'Capitals, digits and dashes'), defaultTaxRate: pct, paymentInstructions: z.string().max(1000), footer: z.string().max(500) }),
   accounting: z.object({ requireSeparatePoster: z.boolean(), expensePartnerThreshold: amount }),
   payroll: z.object({ pensionEmployeePct: pct, pensionEmployerPct: pct }),
-  security: z.object({ sessionDays: int(1, 60), maxFailedLogins: int(3, 20), lockoutMinutes: int(1, 1440) }),
+  security: z.object({ sessionDays: int(1, 60), maxFailedLogins: int(3, 20), lockoutMinutes: int(1, 1440), requireTwoFactor: z.boolean() }),
   backup: z.object({ enabled: z.boolean(), hourUtc: int(0, 23), keepDays: int(1, 3650) }),
 } as const;
 export type SettingKey = keyof typeof settingSchemas;

@@ -38,6 +38,8 @@ Every demo account uses the password `Demo-Ledger-2026`:
 
 The demo refuses to load in production unless told to.
 
+Real installations ask everyone to set up two-factor sign-in with an authenticator app. The demo leaves it optional: try it under My account, Security.
+
 ## Before real use
 
 The seeded Nigerian tax rules are **unverified**. A tax professional has to check and verify them first. See the [administrator guide](docs/08-administrator-guide.md) and the [security notes](docs/09-security.md).

@@ -62,3 +62,6 @@
 @utility card { background: var(--card); color: var(--card-foreground); border-radius: 24px; border: 1px solid var(--border); }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media print { body { background: #fff; } [data-chrome] { display: none !important; } }
+
+/* The toast library's own green is slightly too light to read (4.3:1; WCAG AA asks for 4.5:1). */
+[data-sonner-toaster][data-sonner-theme='light'] { --success-text: hsl(140 100% 22%) !important; }

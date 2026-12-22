@@ -121,7 +121,7 @@ export interface Announcement { id: string; title: string; body: string; pinned:
 export interface ReportDef { key: string; title: string; description: string; group: string; dates: 'range' | 'asOf' | 'none' }
 export interface Report { title: string; subtitle: string; columns: { key: string; label: string; money?: boolean; align?: string }[]; rows: Record<string, string | number | boolean | null>[]; totals?: Record<string, string | number | null> }
 
-export interface User { id: string; email: string; firstName: string; lastName: string; status: string; lastLoginAt: string | null; lockedUntil: string | null; roles: { role: { id: string; key: string; name: string } }[] }
+export interface User { id: string; email: string; firstName: string; lastName: string; status: string; lastLoginAt: string | null; lockedUntil: string | null; totpEnabledAt: string | null; roles: { role: { id: string; key: string; name: string } }[] }
 export interface Role { id: string; key: string; name: string; description: string; isSystem: boolean; userCount: number; permissions: string[] }
 export interface Permission { id: string; key: string; module: string; description: string }
 export interface LoginEvent { id: string; email: string; success: boolean; reason: string | null; ip: string | null; userAgent: string | null; createdAt: string }

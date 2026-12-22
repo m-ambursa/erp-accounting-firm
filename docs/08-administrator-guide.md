@@ -4,7 +4,7 @@ For the person who sets the system up for the firm. Allow half a day, and have a
 
 ## 1. Sign in and secure your account
 
-Sign in with the email and temporary password printed at installation. You are asked to choose a new password. The first account is a Super Administrator: it runs the system and **cannot see client money, payroll or HR records**. That is deliberate.
+Sign in with the email and temporary password printed at installation. You are asked to choose a new password, then to set up two-factor sign-in: scan the picture with an authenticator app on your phone, type the code it shows, and **save the ten recovery codes somewhere other than that phone**. The first account is a Super Administrator: it runs the system and **cannot see client money, payroll or HR records**. That is deliberate.
 
 ## 2. Firm settings
 
@@ -14,14 +14,14 @@ Under Administration, Firm settings:
 |---|---|
 | Firm | Name, address, tax number and logo. These print on invoices and reports |
 | Invoices and accounting | Invoice prefix, VAT on new lines, payment instructions, the expense amount that needs a partner, and pension rates |
-| Security and backups | Session length, lockout, backup time and how long to keep backups |
+| Security and backups | Two-factor sign-in for everyone (on by default; leave it on), session length, lockout, backup time and how long to keep backups |
 | Connections | Check that email, storage and the queue are working, and send yourself a test |
 
 Set the **currency** now. It cannot change once anything has been posted.
 
 ## 3. People
 
-Under Administration, Users, add each person and give them a role. They get a link by email to choose a password; you can also copy it. Anyone holding that link can set the password, so send it only to them. Links work for 72 hours and creating one is logged.
+Under Administration, Users, add each person and give them a role. They get a link by email to choose a password; you can also copy it. Anyone holding that link can set the password, so send it only to them. Links work for 72 hours and creating one is logged. At first sign-in they set up two-factor sign-in, so ask them to install an authenticator app beforehand. The Users page shows who has it on.
 
 | Role | For |
 |---|---|
@@ -87,6 +87,10 @@ Administration, Automation lists each reminder with an on switch and its timing:
 | Task | Where |
 |---|---|
 | Someone leaves | Users, Suspend. They are signed out at once. HR ends their employment separately |
+| Someone has a new phone | They use My account, Security, Move to a new phone, with a code from the old phone or a recovery code |
+| Someone lost their phone and recovery codes | Make sure it is really them, by phone or in person. Then Users, Reset two-factor. They set it up again at the next sign-in |
+| The only administrator lost both | On the server: `docker compose exec api node dist/reset-two-factor.js their@email` |
+| Codes are always refused | The phone's clock is wrong: set its time to automatic. If it happens to everyone, check the server's clock |
 | Someone is locked out | It clears by itself after the lock time, or send a new password link |
 | Who changed this? | Audit log. Open an entry to see the values before and after |
 | Strange sign-ins | Audit log, Sign-ins |

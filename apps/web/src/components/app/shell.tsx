@@ -121,7 +121,7 @@ function Topbar() {
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full pl-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label="Your account"><span className="hidden font-medium md:block">{name}</span><Face name={name} /></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60"><DropdownMenuLabel className="font-normal"><span className="block truncate font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{user.email}</span></DropdownMenuLabel><DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => router.push('/account')}><UserRound />My account</DropdownMenuItem><DropdownMenuItem onSelect={() => router.push('/account?tab=security')}><KeyRound />Password and sessions</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => void logout()}><LogOut />Sign out</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push('/account')}><UserRound />My account</DropdownMenuItem><DropdownMenuItem onSelect={() => router.push('/account?tab=security')}><KeyRound />Sign-in and security</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => void logout()}><LogOut />Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

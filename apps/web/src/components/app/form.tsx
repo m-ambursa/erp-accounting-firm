@@ -151,7 +151,7 @@ export function applyErrors(e: unknown, form: UseFormReturn) {
   return rest.length ? rest.map((d) => `${d.path}: ${d.message}`).join('. ') : 'Check the highlighted fields.';
 }
 
-export interface Submit { path: string; method?: Method; success: string }
+export interface Submit { path: string; method?: Method; success?: string }
 export function RecordForm<T = unknown>({ schema, fields, values, submit, submitLabel = 'Save', onDone, onCancel, children, transform, footer }: {
   schema: Schema; fields: Field[]; values?: object; submit: Submit; submitLabel?: string; onDone?: (r: T) => void; onCancel?: () => void; children?: ReactNode; transform?: (v: Record<string, unknown>) => unknown; footer?: ReactNode;
 }) {

@@ -1,6 +1,6 @@
 # Data model
 
-Generated from `apps/api/prisma/schema.prisma` by `pnpm docs:erd`. 75 tables in 11 areas. Lists of related rows and timestamps are left out.
+Generated from `apps/api/prisma/schema.prisma` by `pnpm docs:erd`. 76 tables in 11 areas. Lists of related rows and timestamps are left out.
 
 Rules the database itself enforces, in `prisma/migrations/20260101000100_ledger_guards`:
 
@@ -17,6 +17,7 @@ erDiagram
   Role ||--o{ RolePermission : role
   Permission ||--o{ RolePermission : permission
   User ||--o{ Session : user
+  User ||--o{ RecoveryCode : user
   User ||--o{ PasswordResetToken : user
   User |o--o{ LoginEvent : user
   User |o--o{ ActivityLog : user
@@ -31,6 +32,10 @@ erDiagram
     Int failedLogins
     DateTime lockedUntil
     DateTime lastLoginAt
+    String totpSecret
+    String totpPendingSecret
+    DateTime totpEnabledAt
+    Int totpLastStep
   }
   Role {
     String id PK
@@ -64,6 +69,12 @@ erDiagram
     DateTime expiresAt
     DateTime revokedAt
     String revokeReason
+  }
+  RecoveryCode {
+    String id PK
+    String userId FK
+    String codeHash
+    DateTime usedAt
   }
   PasswordResetToken {
     String id PK

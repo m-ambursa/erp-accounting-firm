@@ -121,6 +121,7 @@ export type NotificationType = keyof typeof NOTIFICATION_TYPES;
 export interface CurrentUser {
   id: string; email: string; firstName: string; lastName: string;
   roles: { key: string; name: string }[]; permissions: PermissionKey[]; mustChangePassword: boolean; employeeId: string | null;
+  twoFactor: { enabled: boolean; /** The firm requires it. */ required: boolean; recoveryCodesLeft: number };
 }
 export interface PageMeta { page: number; pageSize: number; total: number; pageCount: number }
 export interface ApiErrorBody { error: { code: string; message: string; details?: unknown; requestId?: string } }

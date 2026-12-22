@@ -6,6 +6,7 @@
 
 - A server with 2 CPUs, 4 GB of memory and an encrypted disk, with Docker Engine and Compose v2.24 or later
 - A host name that points at it, with ports 80 and 443 open. Caddy gets the certificate itself
+- The server's clock kept right by its time service (the default on most systems), because two-factor codes depend on it
 - An SMTP account, for reminders and password links
 - A second place for backups
 

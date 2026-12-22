@@ -10,7 +10,7 @@ export const SETTING_DEFAULTS: Settings = {
   invoicing: { prefix: 'INV', defaultTaxRate: 7.5, paymentInstructions: '', footer: '' },
   accounting: { requireSeparatePoster: true, expensePartnerThreshold: 500_000 },
   payroll: { pensionEmployeePct: 8, pensionEmployerPct: 10 },
-  security: { sessionDays: 7, maxFailedLogins: 5, lockoutMinutes: 15 },
+  security: { sessionDays: 7, maxFailedLogins: 5, lockoutMinutes: 15, requireTwoFactor: true },
   backup: { enabled: true, hourUtc: 1, keepDays: 30 },
 };
 

@@ -6,12 +6,15 @@ Base path `/api/v1`. The full reference is generated from the code: open `/api/d
 
 | Call | Does |
 |---|---|
-| `POST /auth/login` | Takes `email` and `password`. Returns a 15-minute access token and sets the refresh cookie |
+| `POST /auth/login` | Takes `email`, `password` and, when two-factor is on, `code`. Returns a 15-minute access token and sets the refresh cookie |
 | `POST /auth/refresh` | Swaps the refresh cookie for a new one and returns a new access token |
 | `POST /auth/logout` | Ends the session |
+| `POST /auth/two-factor/setup`, `/enable`, `/recovery-codes`, `/disable` | Manage your own two-factor sign-in |
 | `GET /auth/me` | The user, their roles and their permissions |
 
 Send the access token as `Authorization: Bearer …`. Calls that use the cookie also need the header `x-requested-with: ap-web`, which another site cannot send. A refresh token works once: presenting an old one ends the whole session. When two tabs refresh together the loser gets `409 REFRESH_RACE` and should try again with the new cookie.
+
+If an account uses two-factor sign-in, the password alone gets `401 TWO_FACTOR_REQUIRED` and nothing else. Send the same request again with `code`. `403 TWO_FACTOR_SETUP_REQUIRED` means the firm requires it and this person has not set it up; only the setup calls work until they do.
 
 ## Conventions
 

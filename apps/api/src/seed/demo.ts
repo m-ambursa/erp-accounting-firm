@@ -115,6 +115,8 @@ export async function seedDemo(app: INestApplicationContext) {
     u[key] = new AuthUser(x.id, null, `${first} ${last}`, await loadPermissions(db, x.id));
   }
   await settings.set('firm', { ...SETTING_DEFAULTS.firm, address: '14 Example Crescent, Wuse 2, Abuja', email: 'accounts@example.com', phone: '+234 000 000 0000', website: 'www.example.com' }, u.it.id);
+  // The demo passwords are public, so a second factor would protect nothing here.
+  await settings.set('security', { ...SETTING_DEFAULTS.security, requireTwoFactor: false }, u.it.id);
   await settings.set('invoicing', { ...SETTING_DEFAULTS.invoicing, paymentInstructions: 'Pay by bank transfer to Demo Bank, account 0000000000, and quote the invoice number.', footer: 'Thank you for your business.' }, u.it.id);
 
   for (const y of [...new Set([month(11).getUTCFullYear(), T.getUTCFullYear()])]) if (!(await db.fiscalYear.count({ where: { startDate: day(`${y}-01-01`) } }))) { on(month(11)); await accounting.createYear(u.fm, { name: `FY ${y}`, startDate: `${y}-01-01` }); }

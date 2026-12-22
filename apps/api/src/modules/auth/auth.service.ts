@@ -1,4 +1,4 @@
-import { HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { CurrentUser, PermissionKey } from '@ap/types';
 import * as argon2 from 'argon2';
@@ -10,6 +10,7 @@ import { conflict, invalid } from '../../core/http.js';
 import { NotifyService } from '../../core/notify.service.js';
 import { PrismaService } from '../../core/prisma.service.js';
 import { SettingsStore } from '../../core/settings.store.js';
+import { locked, TwoFactorService } from './two-factor.service.js';
 
 export interface Client { ip: string | null; userAgent: string | null }
 export const hashPassword = (p: string) => argon2.hash(p, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
@@ -23,11 +24,12 @@ export class AuthService {
   constructor(
     private readonly db: PrismaService, private readonly jwt: JwtService, private readonly settings: SettingsStore,
     private readonly activity: ActivityService, private readonly notify: NotifyService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   private access(userId: string, sessionId: string) { return this.jwt.signAsync({ sub: userId, sid: sessionId }); }
 
-  async login(email: string, password: string, c: Client) {
+  async login(email: string, password: string, code: string | undefined, c: Client) {
     const user = await this.db.user.findUnique({ where: { email } });
     const record = (success: boolean, reason?: string) => this.db.loginEvent.create({ data: { userId: user?.id, email, success, reason, ip: c.ip, userAgent: c.userAgent } });
     // Hash either way, so timing does not reveal which emails exist.
@@ -35,7 +37,7 @@ export class AuthService {
     if (!user) { await record(false, 'Unknown email'); throw badLogin(); }
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       await record(false, 'Locked');
-      throw new HttpException({ code: 'LOCKED', message: 'Too many failed attempts. Try again later or reset your password.' }, 423);
+      throw locked();
     }
     const sec = await this.settings.get('security');
     if (!ok) {
@@ -45,6 +47,11 @@ export class AuthService {
       throw badLogin();
     }
     if (user.status !== 'ACTIVE') { await record(false, 'Suspended'); throw badLogin(); }
+    if (user.totpEnabledAt) {
+      // Asking here creates nothing: the browser sends the password again with the code.
+      if (!code) throw new UnauthorizedException({ code: 'TWO_FACTOR_REQUIRED', message: 'Enter the code from your authenticator app.' });
+      try { await this.twoFactor.prove(user.id, code, c.ip); } catch (e) { await record(false, 'Wrong sign-in code'); throw e; }
+    }
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
     await record(true);
     const token = randomToken();
@@ -123,8 +130,9 @@ export class AuthService {
   }
 
   async me(u: AuthUser): Promise<CurrentUser> {
-    const x = await this.db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: { include: { role: true } }, employee: { select: { id: true } } } });
-    return { id: x.id, email: x.email, firstName: x.firstName, lastName: x.lastName, mustChangePassword: x.mustChangePassword, employeeId: x.employee?.id ?? null, roles: x.roles.map((r) => ({ key: r.role.key, name: r.role.name })), permissions: [...u.permissions] as PermissionKey[] };
+    const { requireTwoFactor } = await this.settings.get('security');
+    const x = await this.db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: { include: { role: true } }, employee: { select: { id: true } }, _count: { select: { recoveryCodes: { where: { usedAt: null } } } } } });
+    return { id: x.id, email: x.email, firstName: x.firstName, lastName: x.lastName, mustChangePassword: x.mustChangePassword, employeeId: x.employee?.id ?? null, twoFactor: { enabled: !!x.totpEnabledAt, required: requireTwoFactor, recoveryCodesLeft: x._count.recoveryCodes }, roles: x.roles.map((r) => ({ key: r.role.key, name: r.role.name })), permissions: [...u.permissions] as PermissionKey[] };
   }
 
   async sessions(u: AuthUser) {

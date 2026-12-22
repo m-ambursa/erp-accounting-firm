@@ -12,9 +12,11 @@ const UI = { 'x-requested-with': 'ap-web' };
 let token: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 let onEnded = () => {};
+let onSetup = () => {};
 
 export const setToken = (t: string | null) => { token = t; };
 export const onSessionEnded = (f: () => void) => { onEnded = f; };
+export const onSetupNeeded = (f: () => void) => { onSetup = f; };
 export const query = (p?: Params) => {
   const s = new URLSearchParams();
   for (const [k, v] of Object.entries(p ?? {})) if (v !== undefined && v !== null && v !== '') s.set(k, String(v));
@@ -56,7 +58,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     if (await refresh().catch(() => false)) r = await go();
     else { token = null; onEnded(); }
   }
-  if (!r.ok) throw await toError(r);
+  if (!r.ok) { const e = await toError(r); if (e.code === 'TWO_FACTOR_SETUP_REQUIRED') onSetup(); throw e; }
   return r;
 }
 

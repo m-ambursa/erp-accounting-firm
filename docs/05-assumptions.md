@@ -18,7 +18,7 @@
 |---|---|
 | Are the seeded Nigerian tax rules correct for your clients? | Seeded from general knowledge of the pre-2026 rules and the Nigeria Tax Act 2025. Marked **unverified** until a tax lead confirms each version in Tax, Rules and calendar |
 | Do you need books for each client? | Not included; it would add a "book" dimension to accounts, periods and journals |
-| Is two-factor login or single sign-on required? | Not included; it was not in the brief but is recommended before going live |
+| Should everyone use two-factor sign-in? | Yes by default, with an authenticator app. It can be made optional in Firm settings. Single sign-on is not included |
 | Direct filing with tax authorities or bank feeds? | Not included. Filing references are recorded by hand; bank statements are imported by CSV |
 | How long must records be kept? | Nothing is purged automatically |
 | Opening balances | Entered as a journal on the go-live date; see the administrator guide |

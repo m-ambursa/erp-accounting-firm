@@ -5,6 +5,7 @@ import { afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { iso, today } from '../src/core/http.js';
 import { PrismaService } from '../src/core/prisma.service.js';
+import { SETTING_DEFAULTS, SettingsStore } from '../src/core/settings.store.js';
 import { hashPassword } from '../src/modules/auth/auth.service.js';
 import { seedBase } from '../src/seed/base.js';
 import { configure } from '../src/setup.js';
@@ -22,13 +23,15 @@ export async function boot() {
   await app.listen(0);
   const db = app.get(PrismaService);
   await seedBase(db, { email: 'root@test.local', password: PASSWORD });
-  await db.user.update({ where: { email: 'root@test.local' }, data: { mustChangePassword: false } });
+  const { id: rootId } = await db.user.update({ where: { email: 'root@test.local' }, data: { mustChangePassword: false } });
+  // On by default; two-factor.int.ts turns it back on.
+  await app.get(SettingsStore).set('security', { ...SETTING_DEFAULTS.security, requireTwoFactor: false }, rootId);
   const http = app.getHttpServer();
   const hash = await hashPassword(PASSWORD);
   let n = 0;
   afterAll(async () => { await app.close(); });
 
-  const login = async (email: string, password = PASSWORD) => request(http).post('/api/v1/auth/login').send({ email, password });
+  const login = async (email: string, password = PASSWORD, code?: string) => request(http).post('/api/v1/auth/login').send({ email, password, code });
   const client = (id: string, token: string): Client => {
     const raw = (m: Method, path: string) => request(http)[m](`/api/v1${path}`).set('authorization', `Bearer ${token}`);
     const call = (m: Method) => async (path: string, body?: unknown, status?: number) => {
